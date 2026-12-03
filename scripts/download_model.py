@@ -23,7 +23,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODELS_DIR = os.path.join(REPO_ROOT, "models")

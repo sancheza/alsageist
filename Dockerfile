@@ -27,6 +27,7 @@ COPY core/ ./core/
 COPY services/ ./services/
 COPY scripts/ ./scripts/
 COPY data/personalities/ ./data.defaults/personalities/
+COPY data/songs/ ./data.defaults/songs/
 COPY docker/entrypoint.sh /entrypoint.sh
 
 # Install AlsaGeist and its dependencies (including Raspberry Pi GPIO libraries) in editable mode,

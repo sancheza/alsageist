@@ -1,0 +1,15 @@
+{
+  "id": "the_holly_and_the_ivy",
+  "title": "The Holly and the Ivy",
+  "spoken_titles": [
+    "the holly and the ivy",
+    "holly and the ivy"
+  ],
+  "tempo": 108,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "G4:1 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:1 B4:1.5 G4:0.5 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 E5:0.5 E5:0.5 | D5:2 D5:0.5 C5:0.5 | B4:0.5 A4:0.5 G4:1 B4:0.5 B4:0.5 | E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 | B4:0.5 C5:0.5 B4:1 A4:0.5 A4:0.5 | G4:2 R:0.5 G4:0.5 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:1 B4:1 G4:0.5 G4:0.5 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:2 D5:0.5 C5:0.5 | B4:0.5 A4:0.5 G4:1 B4:1 | E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 | B4:0.5 C5:0.5 B4:1 A4:1 | G4:2 | G4:1 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:1 B4:1.5 G4:0.5 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 E5:0.5 E5:0.5 | D5:2 D5:0.5 C5:0.5 | B4:0.5 A4:0.5 G4:1 B4:0.5 B4:0.5 | E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 | B4:0.5 C5:0.5 B4:1 A4:0.5 A4:0.5 | G4:2 R:0.5 G4:0.5 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:1 B4:1 G4:0.5 G4:0.5 | G4:0.5 G4:0.5 G4:1 E5:1 | D5:2 D5:0.5 C5:0.5 | B4:0.5 A4:0.5 G4:1 B4:1 | E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 | B4:0.5 C5:0.5 B4:1 A4:1 | G4:2"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

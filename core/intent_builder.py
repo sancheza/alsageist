@@ -45,6 +45,17 @@ DEFAULT_ANNOUNCEMENTS = {
     "wifi_connecting_template": "Attempting to connect to WiFi network {ssid}.",
     "wifi_connect_success_template": "Attempting to connect to WiFi network {ssid} succeeded.",
     "wifi_connect_failed_template": "Attempting to connect to WiFi network {ssid} failed.",
+    "personality_confirm_template": "Switch to {name}? Say yes to confirm.",
+    "personality_switching_template": "Switching to {name}. One moment.",
+    "personality_cancelled_template": "Okay, staying as {name}.",
+    "personality_already_template": "I am already {name}.",
+    "personality_unknown": "I do not know that personality.",
+    "personality_failed_template": "I could not switch to {name}.",
+    "song_playing_template": "Here is {title}.",
+    "song_unknown": "I do not know that song.",
+    "song_failed": "I could not play that song.",
+    "song_stopped": "Okay, stopping the music.",
+    "song_playlist_template": "Playing all {count} songs in random order.",
 }
 DEFAULT_GREETING_TEMPLATE = "I am {name}. System online and ready."
 
@@ -138,6 +149,7 @@ class PersonalityProfile:
     time_responses: Dict[str, str] = field(default_factory=dict)
     weather_responses: Dict[str, str] = field(default_factory=dict)
     prompt_rules: Optional[str] = None
+    songs: List[str] = field(default_factory=list)
     docstring: Optional[Any] = None
 
     @property
@@ -199,6 +211,8 @@ class PersonalityProfile:
             data["weather_responses"] = self.weather_responses
         if self.prompt_rules:
             data["prompt_rules"] = self.prompt_rules
+        if self.songs:
+            data["songs"] = self.songs
         return data
 
     def apply_override(self, override_data: Dict[str, Any]) -> "PersonalityProfile":
@@ -230,7 +244,7 @@ class PersonalityProfile:
                 data[key] = current_dict
 
         # 3. List of strings fields
-        for key in ("costume_prompts", "fallbacks", "escalation_lines", "low_power_lines", "priority_intents"):
+        for key in ("costume_prompts", "fallbacks", "escalation_lines", "low_power_lines", "priority_intents", "songs"):
             if key in override_data and isinstance(override_data[key], list):
                 if override_data.get(f"append_{key}", False):
                     data[key] = list(data.get(key, [])) + list(override_data[key])
@@ -299,6 +313,7 @@ class PersonalityProfile:
             time_responses=dict(data.get("time_responses", {})),
             weather_responses=dict(data.get("weather_responses", {})),
             prompt_rules=data.get("prompt_rules"),
+            songs=list(data.get("songs", [])),
             docstring=data.get("_doc") or data.get("__doc__") or data.get("docstring"),
         )
 
@@ -452,6 +467,47 @@ class PersonalityProfile:
         return [(intent.name, intent.patterns, intent.responses) for intent in self.intents]
 
 
+def personality_search_dirs() -> List[str]:
+    """Return the directories searched for personality profiles, in priority order."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return [
+        os.path.join(root, "data.defaults", "personalities"),
+        os.path.join(root, "data", "personalities"),
+        os.path.join(root, "config", "personalities"),
+        os.path.join(os.getcwd(), "data", "personalities"),
+    ]
+
+
+def list_personalities(search_dirs: Optional[List[str]] = None) -> Dict[str, str]:
+    """List the installed personalities.
+
+    Args:
+        search_dirs: Optional directories to search (defaults to the standard ones).
+
+    Returns:
+        Mapping of personality name to display name. A name found in an earlier
+        directory takes priority over the same name in a later one.
+    """
+    found: Dict[str, str] = {}
+    for directory in search_dirs or personality_search_dirs():
+        if not os.path.isdir(directory):
+            continue
+        for filename in sorted(os.listdir(directory)):
+            if filename.startswith(".") or not filename.endswith(".json") or filename.endswith((".override.json", ".overrides.json")):
+                continue
+            name = filename[:-5]
+            if name in found:
+                continue
+            try:
+                with open(os.path.join(directory, filename), "r", encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                found[name] = str(data.get("display_name") or name)
+    return found
+
+
 def find_personality_file(
     personality_name_or_path: str = "grimjaw",
     search_dirs: Optional[List[str]] = None,
@@ -468,12 +524,7 @@ def find_personality_file(
     if os.path.isfile(personality_name_or_path):
         return os.path.abspath(personality_name_or_path)
 
-    dirs = search_dirs or [
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data.defaults", "personalities"),
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "personalities"),
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "personalities"),
-        os.path.join(os.getcwd(), "data", "personalities"),
-    ]
+    dirs = search_dirs or personality_search_dirs()
 
     base_name = personality_name_or_path if personality_name_or_path.endswith(".json") else f"{personality_name_or_path}.json"
 

@@ -1,0 +1,17 @@
+{
+  "id": "the_first_noel",
+  "title": "The First Noel",
+  "spoken_titles": [
+    "the first noel",
+    "first noel",
+    "the first nowell",
+    "first nowell"
+  ],
+  "tempo": 100,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "F#4:0.5 E4:0.5 | D4:1.5 E4:0.5 F#4:0.5 G4:0.5 | A4:2 B4:0.5 C#5:0.5 | D5:1 C#5:1 B4:1 | A4:2 B4:0.5 C#5:0.5 | D5:1 C#5:1 B4:1 | A4:1 B4:1 C#5:1 | D5:1 A4:1 G4:1 | F#4:2 F#4:0.5 E4:0.5 | D4:1.5 E4:0.5 F#4:0.5 G4:0.5 | A4:2 B4:0.5 C#5:0.5 | D5:1 C#5:1 B4:1 | A4:2 B4:0.5 C#5:0.5 | D5:1 C#5:1 B4:1 | A4:1 B4:1 C#5:1 | D5:1 A4:1 G4:1 | F#4:2 | F#4:0.5 E4:0.5 | D4:1.5 E4:0.5 F#4:0.5 G4:0.5 | A4:2 D5:0.5 C#5:0.5 | B4:2 B4:1 | A4:3 | D5:1 C#5:1 B4:1 | A4:1 B4:1 C#5:1 | D5:1 A4:1 G4:1 | F#4:2"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

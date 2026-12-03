@@ -7,7 +7,7 @@ import base64
 import io
 import json
 import os
-from typing import Optional
+from typing import Any, Optional
 import wave
 import numpy as np
 
@@ -73,6 +73,21 @@ class SpeechToTextService:
                     "Neither GROQ_API_KEY nor GEMINI_API_KEY nor offline Vosk model is configured for Speech-to-Text."
                 )
             print("Warning: Offline Vosk STT model is not installed; offline fallback will be unavailable.")
+
+    def keyword_recognizer(self, grammar_json: str, sample_rate: int = 16000) -> Optional[Any]:
+        """Create a streaming offline recognizer that hears only the given phrases.
+
+        Args:
+            grammar_json: JSON list of the phrases the recognizer may hear (plus "[unk]").
+            sample_rate: Sample rate of the audio that will be fed to it.
+
+        Returns:
+            A Vosk recognizer, or None when the offline model is not installed.
+        """
+        if self._vosk_model is None:
+            return None
+        from vosk import KaldiRecognizer
+        return KaldiRecognizer(self._vosk_model, sample_rate, grammar_json)
 
     @property
     def offline_available(self) -> bool:

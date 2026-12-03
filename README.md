@@ -139,6 +139,8 @@ nano .env
 | `VOLUME` | Audio playback volume multiplier (`0.0` to `1.0`) | `0.5` |
 | `MIC_GAIN` | Microphone digital input gain multiplier | `1.5` |
 | `VAD_THRESHOLD` | RMS audio energy threshold for speech detection | `0.0025` |
+| `SONG_VOLUME` | Song loudness relative to the volume setting (`0.0` to `1.0`) | `1.0` |
+| `SONG_VOICE_STOP` | Listen for a spoken stop (such as "stop playing") while a song plays | `true` |
 
 ```ini
 # Minimal recommended .env

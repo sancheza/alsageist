@@ -96,7 +96,7 @@ def test_spoken_text_is_plain(profile):
 def test_announcements_cover_the_keys_grimjaw_defines(profile):
     """Jinglebones announces everything Grimjaw does, with the same placeholders."""
     grimjaw = load_personality("grimjaw", apply_overrides=False)
-    assert set(profile.system_announcements) == set(grimjaw.system_announcements)
+    assert set(grimjaw.system_announcements) <= set(profile.system_announcements)
     for key, text in grimjaw.system_announcements.items():
         assert set(re.findall(r"\{\w+\}", text)) == set(re.findall(r"\{\w+\}", profile.system_announcements[key])), key
     assert set(profile.time_responses) == set(grimjaw.time_responses)

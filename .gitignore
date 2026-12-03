@@ -31,6 +31,10 @@ env/
 !.env.example
 
 # Local personality overrides
+# Personality remembered from the last switch (runtime state)
+data/active_personality.json
+# Songs added by the owner (for example licensed audio); not part of the repository
+data/custom_songs/
 data/personalities/*.override.json
 data/personalities/*.overrides.json
 *.override.json

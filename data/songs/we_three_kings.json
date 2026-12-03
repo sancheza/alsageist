@@ -1,0 +1,15 @@
+{
+  "id": "we_three_kings",
+  "title": "We Three Kings",
+  "spoken_titles": [
+    "we three kings",
+    "we three kings of orient are"
+  ],
+  "tempo": 120,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "E4:1 D#4:0.5 E4:1 F#4:0.5 | G4:1 F#4:0.5 G4:1 A4:0.5 | B4:1 A4:0.5 G4:1 E4:0.5 | F#4:0.5 G4:0.5 F#4:0.5 | E4:1 R:0.5 | B4:1 A4:0.5 G4:1 E4:0.5 | F#4:0.5 G4:0.5 F#4:0.5 | E4:1 R:0.5 | G4:1 G4:0.5 | A4:1 A4:0.5 | B4:1 B4:0.5 | D5:0.5 C5:0.5 B4:0.5 | A4:0.5 B4:0.5 A4:0.5 | G4:1 F#4:0.5 | E4:1.5 | G4:1 G4:0.5 | G4:1 D4:0.5 G4:1 E4:0.5 | G4:1 R:0.5 | G4:1 G4:0.5 | G4:1 D4:0.5 G4:1 E4:0.5 | G4:1 R:0.5 | G4:1 G4:0.5 A4:1 B4:0.5 | C5:1 B4:0.5 A4:1 B4:0.5 | G4:1 G4:0.5 G4:1 D4:0.5 G4:1 E4:0.5 G4:1.5 | E4:1 D#4:0.5 E4:1 F#4:0.5 | G4:1 F#4:0.5 G4:1 A4:0.5 | B4:1 A4:0.5 G4:1 E4:0.5 | F#4:0.5 G4:0.5 F#4:0.5 | E4:1 R:0.5 | B4:1 A4:0.5 G4:1 E4:0.5 | F#4:0.5 G4:0.5 F#4:0.5 | E4:1 R:0.5 | G4:1 G4:0.5 | A4:1 A4:0.5 | B4:1 B4:0.5 | D5:0.5 C5:0.5 B4:0.5 | A4:0.5 B4:0.5 A4:0.5 | G4:1 F#4:0.5 | E4:1.5 | G4:1 G4:0.5 | G4:1 D4:0.5 G4:1 E4:0.5 | G4:1 R:0.5 | G4:1 G4:0.5 | G4:1 D4:0.5 G4:1 E4:0.5 | G4:1 R:0.5 | G4:1 G4:0.5 A4:1 B4:0.5 | C5:1 B4:0.5 A4:1 B4:0.5 | G4:1 G4:0.5 G4:1 D4:0.5 G4:1 E4:0.5 G4:1.5"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

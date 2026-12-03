@@ -1,0 +1,15 @@
+{
+  "id": "angels_we_have_heard_on_high",
+  "title": "Angels We Have Heard on High",
+  "spoken_titles": [
+    "angels we have heard on high",
+    "gloria"
+  ],
+  "tempo": 100,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "B4:1 B4:1 B4:1 D5:1 | D5:1.5 C5:0.5 B4:2 | B4:1 A4:1 B4:1 D5:1 | B4:1.5 A4:0.5 G4:2 | B4:1 B4:1 B4:1 D5:1 | D5:1.5 C5:0.5 B4:2 | B4:1 A4:1 B4:1 D5:1 | B4:1.5 A4:0.5 G4:2 | D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5 | C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | A4:1.5 D4:0.5 D4:2 | G4:1 A4:1 B4:1 C5:1 | B4:2 A4:2 | D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5 | C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | A4:1.5 D4:0.5 D4:2 | G4:1 A4:1 B4:1 C5:1 | B4:2 A4:2 | G4:3 R:1"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

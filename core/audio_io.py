@@ -6,7 +6,7 @@ streaming directly in RAM without writing temporary files to disk.
 
 import queue
 import threading
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 import numpy as np
 import sounddevice as sd
 
@@ -285,6 +285,78 @@ class AudioIO:
         sd.play(samples, samplerate=sample_rate, device=self.device_output, blocking=blocking)
         if blocking:
             sd.wait()
+
+    def play_interruptible(
+        self,
+        audio_data: np.ndarray,
+        sample_rate: Optional[int] = None,
+        should_stop: Callable[[], bool] = lambda: False,
+    ) -> bool:
+        """Play audio on a stream of its own, ending early when `should_stop()` becomes true.
+
+        Unlike `play_audio`, this never uses the shared `sd.stop()`, so stopping it cannot disturb
+        speech playing at the same time, and a stop requested before the sound has started still works.
+
+        Args:
+            audio_data: 1D numpy array of samples (float32 or int16).
+            sample_rate: Sample rate of the audio (defaults to instance sample_rate).
+            should_stop: Called about every 50 ms; return True to end playback.
+
+        Returns:
+            True if the audio played to the end, False if it was stopped early.
+        """
+        sr = sample_rate or self.sample_rate
+        if audio_data.dtype == np.int16:
+            play_data = audio_data.astype(np.float32) / 32768.0
+        else:
+            play_data = audio_data.astype(np.float32)
+        if self.volume != 1.0:
+            play_data = np.clip(play_data * self.volume, -1.0, 1.0)
+
+        fallback_sr = self._output_rate_fallbacks.get(sr)
+        if fallback_sr is not None:
+            return self._play_on_own_stream(self.resample_audio(play_data, sr, fallback_sr), fallback_sr, should_stop)
+        try:
+            return self._play_on_own_stream(play_data, sr, should_stop)
+        except sd.PortAudioError:
+            # Some sound cards (the AIY Voice HAT) refuse 22050 Hz; play at 44100 Hz instead
+            if sr != 22050:
+                raise
+            self._output_rate_fallbacks[22050] = 44100
+            return self._play_on_own_stream(self.resample_audio(play_data, 22050, 44100), 44100, should_stop)
+
+    def _play_on_own_stream(self, samples: np.ndarray, sample_rate: int, should_stop: Callable[[], bool]) -> bool:
+        """Play mono float32 samples on a new output stream; return True if they played to the end."""
+        position = 0
+        finished = threading.Event()
+
+        def callback(outdata, frames, time_info, status) -> None:
+            nonlocal position
+            chunk = samples[position:position + frames]
+            outdata[:len(chunk), 0] = chunk
+            if len(chunk) < frames:
+                outdata[len(chunk):, 0] = 0.0
+                raise sd.CallbackStop
+            position += frames
+
+        stream = sd.OutputStream(
+            samplerate=sample_rate,
+            channels=1,
+            dtype="float32",
+            device=self.device_output,
+            latency="high",
+            callback=callback,
+            finished_callback=finished.set,
+        )
+        stream.start()
+        try:
+            while not finished.wait(0.05):
+                if should_stop():
+                    stream.abort()
+                    return False
+            return True
+        finally:
+            stream.close()
 
     def stop_playback(self) -> None:
         """Instantly stop any active audio playback."""

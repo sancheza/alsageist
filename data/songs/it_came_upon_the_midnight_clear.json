@@ -1,0 +1,15 @@
+{
+  "id": "it_came_upon_the_midnight_clear",
+  "title": "It Came Upon the Midnight Clear",
+  "spoken_titles": [
+    "it came upon the midnight clear",
+    "midnight clear"
+  ],
+  "tempo": 90,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "F4:0.5 | D5:1 A4:0.5 C5:0.5 Bb4:0.5 G4:0.5 | F4:1 G4:0.5 F4:1 F4:0.5 | G4:0.5 A4:0.5 Bb4:0.5 Bb4:0.5 C5:0.5 D5:0.5 | C5:2.5 F4:0.5 | D5:1 A4:0.5 C5:0.5 Bb4:0.5 G4:0.5 | F4:1 G4:0.5 F4:1 F4:0.5 | G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 | Bb4:2.5 | D5:0.5 | D5:1 D4:0.5 D4:0.5 E4:0.5 F#4:0.5 | G4:1 A4:0.5 Bb4:1 D5:0.5 | C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 A4:0.5 G4:0.5 | F4:2.5 F4:0.5 | D5:1 A4:0.5 C5:0.5 Bb4:0.5 G4:0.5 | F4:1 G4:0.5 F4:1 F4:0.5 | G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 | Bb4:2.5"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

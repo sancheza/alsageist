@@ -1,0 +1,16 @@
+{
+  "id": "jolly_old_saint_nicholas",
+  "title": "Jolly Old Saint Nicholas",
+  "spoken_titles": [
+    "jolly old saint nicholas",
+    "jolly old st nicholas",
+    "jolly old st nick"
+  ],
+  "tempo": 112,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "D5:0.5 D5:0.5 D5:0.5 D5:0.5 | C5:0.5 C5:0.5 C5:1 | Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 | D5:2 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 | F4:0.5 F4:0.5 Bb4:1 | A4:0.5 Bb4:0.5 C5:0.5 D5:0.5 | C5:2 | D5:0.5 D5:0.5 D5:0.5 D5:0.5 | C5:0.5 C5:0.5 C5:1 | Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 | D5:2 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 | F4:0.5 F4:0.5 Bb4:1 | C5:0.5 Bb4:0.5 C5:0.5 D5:0.5 | Bb4:2 | D5:0.5 D5:0.5 D5:0.5 D5:0.5 | C5:0.5 C5:0.5 C5:1 | Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 | D5:2 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 | F4:0.5 F4:0.5 Bb4:1 | A4:0.5 Bb4:0.5 C5:0.5 D5:0.5 | C5:2 | D5:0.5 D5:0.5 D5:0.5 D5:0.5 | C5:0.5 C5:0.5 C5:1 | Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 | D5:2 | G4:0.5 G4:0.5 G4:0.5 G4:0.5 | F4:0.5 F4:0.5 Bb4:1 | C5:0.5 Bb4:0.5 C5:0.5 D5:0.5 | Bb4:2"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

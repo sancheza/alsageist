@@ -21,7 +21,7 @@ def test_download_model_version():
     """Verify -v / --version prints script version and exits with 0."""
     result = subprocess.run([SCRIPT_PATH, "--version"], capture_output=True, text=True)
     assert result.returncode == 0
-    assert "1.2.0" in result.stdout
+    assert "1.3.0" in result.stdout
 
 
 def test_download_model_dry_run_voice():

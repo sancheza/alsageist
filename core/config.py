@@ -6,11 +6,12 @@ for the autonomous conversational display engine.
 
 import argparse
 import os
+import sys
 from typing import List, Optional
 
 from core.env_utils import env_bool, env_float, env_int
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -168,4 +169,8 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
         Parsed arguments namespace.
     """
     parser = build_arg_parser()
-    return parser.parse_args(args)
+    parsed = parser.parse_args(args)
+    # A personality named on the command line is never replaced by the remembered one.
+    argv = sys.argv[1:] if args is None else args
+    parsed.personality_from_cli = any(a == "--personality" or a.startswith("--personality=") for a in argv)
+    return parsed

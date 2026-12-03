@@ -39,6 +39,13 @@ Usage:
     # Speak immediate custom text:
     ./scripts/alsageist_ctl.py say "Happy Halloween, mortals!"
 
+    # Music box songs (personalities that have songs):
+    ./scripts/alsageist_ctl.py songs
+    ./scripts/alsageist_ctl.py play "jingle bells"
+    ./scripts/alsageist_ctl.py play
+    ./scripts/alsageist_ctl.py play all
+    ./scripts/alsageist_ctl.py stop
+
     # Preview command without sending (Dry Run):
     ./scripts/alsageist_ctl.py volume 50 --dry-run
 """
@@ -51,7 +58,7 @@ import sys
 import time
 from typing import Any, Dict, Optional, Tuple
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DEFAULT_TIMEOUT_SEC = 3.0
 # Commands that wait for speech or a voice model to load need longer than a status query
 COMMAND_TIMEOUTS_SEC = {"say": 60.0, "personality": 120.0}
@@ -182,6 +189,7 @@ def format_status(data: Dict[str, Any]) -> str:
         f"  Network Mode:      {mode}{' (forced)' if data.get('mode_forced') else ' (auto)'} (Cloud Speech Recognition: {'Active' if mode == 'ONLINE' else 'Inactive'})",
         f"  Dialogue Engine:   {engine} (LLM Fallback: {llm_fallback})",
         f"  Hardware LED:      {led_state}",
+        *([f"  Now Playing:       {data['song']}"] if data.get("song") else []),
         f"  Process PID:       {pid} (Uptime: {uptime_str})",
         "=" * 64,
     ]
@@ -260,6 +268,9 @@ COMMON USAGE EXAMPLES:
             "mode",
             "personality",
             "say",
+            "songs",
+            "play",
+            "stop",
             "fallback",
             "shutdown",
             "poweroff",
@@ -270,7 +281,7 @@ COMMON USAGE EXAMPLES:
         "value",
         nargs="?",
         default=None,
-        help="Optional value argument for volume, mode, personality, say, or fallback.",
+        help="Optional value argument for volume, mode, personality, say, play, or fallback.",
     )
     parser.add_argument(
         "--socket",

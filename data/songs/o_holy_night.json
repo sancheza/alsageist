@@ -1,0 +1,15 @@
+{
+  "id": "o_holy_night",
+  "title": "O Holy Night",
+  "spoken_titles": [
+    "o holy night",
+    "oh holy night"
+  ],
+  "tempo": 84,
+  "transpose": 0,
+  "wind_down_beats": 4,
+  "parts": [
+    "Db5:3 C5:0.75 Bb4:0.25 | C5:3 C5:1 | Eb5:2 Eb5:0.75 Bb4:0.25 Bb4:0.75 Bb4:0.25 | Db5:2 Db5:1 R:0.5 Db5:0.5 | F5:2 Eb5:1.5 Ab4:0.5 | Db5:2 Db5:1 C5:0.75 Bb4:0.25 | Ab4:2 Ab4:0.75 Ab4:0.25 Bb4:0.75 Ab4:0.25 | Ab4:3 Db5:1 | Eb5:3 R:0.5 Ab4:0.5 | F5:3 Eb5:1 | Db5:2 C5:1 Db5:0.75 Eb5:0.25 | Db5:3 R:1 | Db5:3 C5:0.75 Bb4:0.25 | C5:3 C5:1 | Eb5:2 Eb5:0.75 Bb4:0.25 Bb4:0.75 Bb4:0.25 | Db5:2 Db5:1 R:0.5 Db5:0.5 | F5:2 Eb5:1.5 Ab4:0.5 | Db5:2 Db5:1 C5:0.75 Bb4:0.25 | Ab4:2 Ab4:0.75 Ab4:0.25 Bb4:0.75 Ab4:0.25 | Ab4:3 Db5:1 | Eb5:3 Eb5:1 | Ab5:2.5 Gb5:0.5 F5:0.5 Eb5:0.5 | Db5:2 C5:1 Db5:0.75 Eb5:0.25 | Db5:3 R:1"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

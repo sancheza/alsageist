@@ -1,0 +1,15 @@
+{
+  "id": "coventry_carol",
+  "title": "The Coventry Carol",
+  "spoken_titles": [
+    "the coventry carol",
+    "coventry carol"
+  ],
+  "tempo": 84,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "G4:1 G4:1 F#4:1 | G4:2 Bb4:1 | A4:0.5 A4:0.5 A4:1 G4:1 | F#4:3 | G4:1 A4:1 Bb4:1 | C5:1 A4:2 | B4:3 G4:1 G4:1 F#4:1 | G4:2 Bb4:1 | A4:2 G4:1 | F#4:3 | G4:1 A4:1 Bb4:1 | C5:1 A4:2 | G4:2 D5:1 | C5:2 Bb4:1 | A4:2 Bb4:1 | A4:2 G4:1 | F#4:3 | G4:1 F#4:1 G4:1 | C5:1 A4:2 | B4:3"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

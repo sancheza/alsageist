@@ -24,7 +24,7 @@ def test_prewarm_cache_version():
     """Verify -v / --version prints script version."""
     result = subprocess.run([SCRIPT_PATH, "--version"], capture_output=True, text=True, env=ENV)
     assert result.returncode == 0
-    assert "prewarm_cache.py 1.1.0" in result.stdout
+    assert "prewarm_cache.py 1.2.0" in result.stdout
 
 
 def test_prewarm_cache_dry_run():

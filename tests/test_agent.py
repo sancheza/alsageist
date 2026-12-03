@@ -1125,7 +1125,7 @@ def test_build_startup_announcement_verbose_online_with_ssid_and_ip():
          patch("services.agent.read_power_status", return_value=None):
         text = agent._build_startup_announcement()
 
-    assert "AlsaGeist version 1.1.0." in text
+    assert "AlsaGeist version 1.2.0." in text
     assert f"{agent.persona_name} persona active." in text
     assert "The dialogue engine is intent." in text
     assert "L L M fallback is disabled." in text
@@ -1167,7 +1167,7 @@ def test_build_startup_announcement_verbose_online_no_ssid():
          patch("services.agent.read_power_status", return_value=None):
         text = agent._build_startup_announcement()
 
-    assert "AlsaGeist version 1.1.0." in text
+    assert "AlsaGeist version 1.2.0." in text
     assert "Connected to network." in text
     assert "IP address 10.0.0.22." in text
     assert "Volume 50 percent." in text
@@ -1184,7 +1184,7 @@ def test_build_startup_announcement_verbose_offline():
          patch("services.agent.read_power_status", return_value=None):
         text = agent._build_startup_announcement()
 
-    assert "AlsaGeist version 1.1.0." in text
+    assert "AlsaGeist version 1.2.0." in text
     assert "Operating in offline mode." in text
     assert "Connected to Wi-Fi" not in text
     assert "IP address" not in text

@@ -25,13 +25,14 @@ from core.env_utils import env_float
 from core.intent_builder import (
     DEFAULT_ANNOUNCEMENTS,
     DEFAULT_GREETING_TEMPLATE,
+    list_personalities,
 )
-from core import voice_config
+from core import song_cache, song_library, voice_config
 from core.system_utils import load_env_file
 from services.intent_service import PersonaIntentEngine
 from services.tts_service import PiperTTSService
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def parse_args() -> argparse.Namespace:
@@ -113,6 +114,23 @@ def collect_phrases_to_prewarm(engine: PersonaIntentEngine, warm_all: bool, limi
     for key in ("offline_mode", "online_mode", "powering_off", "status_online", "status_offline", "engine_intent", "engine_llm", "fallback_enabled", "fallback_disabled", "wifi_not_found"):
         phrases.append(announcements.get(key) or DEFAULT_ANNOUNCEMENTS[key])
 
+    # 2a. Spoken replies for songs and personality switches
+    def announce(key: str) -> str:
+        return announcements.get(key) or DEFAULT_ANNOUNCEMENTS[key]
+
+    if profile:
+        phrases.extend([announce("song_stopped"), announce("song_unknown")])
+        playable = song_library.select_songs(song_library.list_songs(), getattr(profile, "songs", []))
+        phrases.extend(announce("song_playing_template").format(title=song.title) for song in playable.values())
+        if playable:
+            phrases.append(announce("song_playlist_template").format(count=len(playable)))
+        current = getattr(profile, "personality", None)
+        for name, label in list_personalities().items():
+            if name != current:
+                for key in ("personality_confirm_template", "personality_switching_template", "personality_failed_template"):
+                    phrases.append(announce(key).format(name=label))
+        phrases.append(announce("personality_cancelled_template").format(name=profile.display_name))
+
     # 2b. Spoken low-power lines
     phrases.extend(getattr(profile, "low_power_lines", []) if profile else [])
 
@@ -185,6 +203,9 @@ def main() -> int:
         print("=" * 60)
         for idx, phrase in enumerate(unique_phrases, start=1):
             print(f"[{idx:02d}/{len(unique_phrases):02d}] \"{phrase}\"")
+        song_count = len(song_library.select_songs(song_library.list_songs(), getattr(profile, "songs", []) or []))
+        if song_count:
+            print(f"Songs to render into the cache: {song_count}")
         print("=" * 60)
         print("Dry-run complete. No audio was synthesized.")
         return 0
@@ -227,6 +248,15 @@ def main() -> int:
         print(f"   -> Finished in {dur:.2f}s")
         newly_synthesized += 1
 
+    songs = song_library.select_songs(song_library.list_songs(), getattr(profile, "songs", []) or [])
+    songs_rendered = 0
+    for number, song in enumerate(songs.values(), start=1):
+        already = os.path.isfile(song_cache.cache_path(song)) if not song.audio else True
+        print(f"[song {number}/{len(songs)}] {'(Cached) ' if already else 'Rendering: '}{song.title}")
+        if not already:
+            song_cache.load_or_render(song)
+            songs_rendered += 1
+
     total_time = time.time() - t0
     print("\n" + "=" * 60)
     print("Pre-warming Complete!")
@@ -234,6 +264,8 @@ def main() -> int:
     print(f"  Total checked:       {len(unique_phrases)}")
     print(f"  Already cached:      {cached_count}")
     print(f"  Newly synthesized:   {newly_synthesized}")
+    if songs:
+        print(f"  Songs rendered:      {songs_rendered} of {len(songs)} (cached in {song_cache.default_cache_dir()})")
     print(f"  Elapsed time:        {total_time:.2f}s")
     print(f"  Cache directory:     {tts.cache_dir}")
     print("=" * 60)

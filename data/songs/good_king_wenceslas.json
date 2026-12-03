@@ -1,0 +1,14 @@
+{
+  "id": "good_king_wenceslas",
+  "title": "Good King Wenceslas",
+  "spoken_titles": [
+    "good king wenceslas"
+  ],
+  "tempo": 104,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "A4:1 A4:1 A4:1 B4:1 | A4:1 A4:1 E4:2 | F#4:1 E4:1 F#4:1 G#4:1 | A4:2 A4:2 | A4:1 A4:1 A4:1 B4:1 | A4:1 A4:1 E4:2 | F#4:1 E4:1 F#4:1 G#4:1 | A4:2 A4:2 | E5:1 D5:1 C#5:1 B4:1 | C#5:1 B4:1 A4:2 | F#4:1 E4:1 F#4:1 G#4:1 | A4:2 A4:2 | E4:1 E4:1 F#4:1 G#4:1 | A4:1 A4:1 B4:2 | E5:1 D5:1 C#5:1 B4:1 | A4:2 D5:2 | A4:4"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

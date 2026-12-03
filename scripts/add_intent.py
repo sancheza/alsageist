@@ -49,7 +49,7 @@ from core.intent_authoring import IntentCollisionError, IntentShadowError, creat
 from core.intent_builder import CustomIntent, PersonalityProfile, find_personality_file
 from core.system_utils import load_env_file
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def parse_args() -> argparse.Namespace:

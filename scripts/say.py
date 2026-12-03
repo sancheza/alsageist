@@ -29,7 +29,7 @@ from core.intent_builder import load_personality
 from core.system_utils import load_env_file
 from services.tts_service import PiperTTSService
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 class PhaseTimer:

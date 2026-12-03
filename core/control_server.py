@@ -51,6 +51,10 @@ class ControlTarget(Protocol):
     def switch_personality(self, name_or_path: str) -> Any: ...
     def speak(self, text: str, blocking: bool = True, cooldown_sec: float = 0.25) -> bool: ...
     def request_shutdown(self) -> None: ...
+    def playable_songs(self) -> Dict[str, Any]: ...
+    def play_song(self, name: Optional[str] = None) -> Any: ...
+    def play_all_songs(self) -> list: ...
+    def stop_song(self, announce: bool = True) -> bool: ...
 
 
 def parse_volume(value: Any, current: float) -> float:
@@ -462,6 +466,40 @@ class ControlServer:
                 "display_name": profile.display_name,
             }
 
+        elif cmd == "songs":
+            songs = agent.playable_songs()
+            if not songs:
+                return {"status": "ok", "message": "The active personality has no songs.", "songs": []}
+            listing = [{"id": song.id, "title": song.title} for song in songs.values()]
+            return {"status": "ok", "message": "Songs: " + ", ".join(f"{s['title']} ({s['id']})" for s in listing), "songs": listing}
+
+        elif cmd == "play":
+            name = str(value).strip() if value else None
+            if name and name.lower() == "all":
+                try:
+                    queue = agent.play_all_songs()
+                except KeyError as exc:
+                    return {"status": "error", "message": str(exc.args[0])}
+                except RuntimeError as exc:
+                    return {"status": "error", "message": str(exc)}
+                return {
+                    "status": "ok",
+                    "message": f"Playing all {len(queue)} songs in random order.",
+                    "songs": [song.id for song in queue],
+                }
+            try:
+                song = agent.play_song(name)
+            except KeyError as exc:
+                return {"status": "error", "message": str(exc.args[0])}
+            except RuntimeError as exc:
+                return {"status": "error", "message": str(exc)}
+            return {"status": "ok", "message": f"Playing '{song.title}'.", "song": song.id}
+
+        elif cmd == "stop":
+            if agent.stop_song(announce=False):
+                return {"status": "ok", "message": "Music stopped."}
+            return {"status": "ok", "message": "No music is playing."}
+
         elif cmd == "say":
             phrase = str(value).strip() if value else ""
             if not phrase:
@@ -553,6 +591,7 @@ class ControlServer:
             "engine": getattr(agent, "engine_name", "intent").upper(),
             "llm_fallback": getattr(agent, "llm_fallback_enabled", False),
             "led_state": "INITIALIZING" if is_init else getattr(agent, "led_state_name", "UNKNOWN"),
+            "song": getattr(agent, "song_title", "") or "",
             "uptime_sec": uptime_sec,
             "pid": os.getpid(),
         }

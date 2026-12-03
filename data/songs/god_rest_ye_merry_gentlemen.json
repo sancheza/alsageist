@@ -1,0 +1,15 @@
+{
+  "id": "god_rest_ye_merry_gentlemen",
+  "title": "God Rest Ye Merry, Gentlemen",
+  "spoken_titles": [
+    "god rest ye merry gentlemen",
+    "god rest you merry gentlemen"
+  ],
+  "tempo": 104,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "E4:1 | E4:1 B4:1 B4:1 A4:1 | G4:1 F#4:1 E4:1 D4:1 | E4:1 F#4:1 G4:1 A4:1 | B4:3 E4:1 | E4:1 B4:1 B4:1 A4:1 | G4:1 F#4:1 E4:1 D4:1 | E4:1 F#4:1 G4:1 A4:1 | B4:2 R:1 B4:1 | C5:1 A4:1 B4:1 C5:1 | D5:1 E5:1 B4:1 A4:1 | G4:1 E4:1 F#4:1 G4:1 | A4:2 G4:1 A4:1 | B4:2 C5:1 B4:1 | B4:1 A4:1 G4:1 F#4:1 | E4:2 G4:0.5 F#4:0.5 E4:1 | A4:2 G4:1 A4:1 | B4:1 C5:1 D5:1 E5:1 | B4:1 A4:1 G4:1 F#4:1 | E4:3"
+  ],
+  "source": "Melody transcribed from a public-domain edition (bbloomf/christmas-carols, public domain)."
+}

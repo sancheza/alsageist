@@ -1,0 +1,14 @@
+{
+  "id": "we_wish_you_a_merry_christmas",
+  "title": "We Wish You a Merry Christmas",
+  "spoken_titles": [
+    "we wish you a merry christmas",
+    "wish you a merry christmas"
+  ],
+  "tempo": 138,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": [
+    "D4:1 | G4:1 G4:0.5 A4:0.5 G4:0.5 F#4:0.5 | E4:1 E4:1 D4:1 | A4:1 A4:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4:1 D4:1 D4:1 | B4:1 B4:0.5 C5:0.5 B4:0.5 A4:0.5 | G4:1 E4:1 D4:0.5 D4:0.5 | E4:1 A4:1 F#4:1 | G4:3 | D4:1 | G4:1 G4:0.5 A4:0.5 G4:0.5 F#4:0.5 | E4:1 E4:1 D4:1 | A4:1 A4:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4:1 D4:1 D4:1 | B4:1 B4:0.5 C5:0.5 B4:0.5 A4:0.5 | G4:1 E4:1 D4:0.5 D4:0.5 | E4:1 A4:1 F#4:1 | G4:3"
+  ]
+}

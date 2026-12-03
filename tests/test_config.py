@@ -6,7 +6,7 @@ from core.config import VERSION, build_arg_parser, parse_args
 
 def test_config_version():
     """Verify config version string."""
-    assert VERSION == "1.1.0"
+    assert VERSION == "1.2.0"
 
 
 def test_config_defaults(monkeypatch):

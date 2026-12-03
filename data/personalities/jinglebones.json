@@ -28,6 +28,7 @@
     "   - escalation_lines: Gentle send-offs when visitors linger.",
     "   - intents: Array of match rules containing 'name', regex 'patterns', and 'responses'.",
     "",
+    "   - songs: Song ids this personality may play on request ('*' means every installed song).",
     "4. Voice Download",
     "   python3 scripts/download_model.py --voice vctk"
   ],
@@ -92,7 +93,12 @@
     "wifi_not_found": "WiFi network not found.",
     "wifi_connecting_template": "Attempting to connect to WiFi network {ssid}.",
     "wifi_connect_success_template": "Attempting to connect to WiFi network {ssid} succeeded.",
-    "wifi_connect_failed_template": "Attempting to connect to WiFi network {ssid} failed."
+    "wifi_connect_failed_template": "Attempting to connect to WiFi network {ssid} failed.",
+    "song_playing_template": "Ho ho! Here comes {title}, played on my music box.",
+    "song_unknown": "I don't know that one yet. Ask me to play a song, and I'll pick one for you.",
+    "song_failed": "My music box got stuck. Let's try that again in a moment.",
+    "song_stopped": "All right, the music box is resting.",
+    "song_playlist_template": "Ho ho! Here come all {count} songs on my music box, in a random order."
   },
   "time_responses": {
     "bedtime": "It's {time}, and that's well past bedtime! Santa only visits sleepers, so off to bed you go.",
@@ -218,7 +224,8 @@
         "Deck the halls with boughs of holly, fa la la la la, la la la la!",
         "We wish you a merry Christmas, we wish you a merry Christmas, we wish you a merry Christmas, and a happy New Year!",
         "Silent night, holy night, all is calm, all is bright. A very peaceful song for a very busy week.",
-        "Joy to the world, the Lord is come! Let earth receive her king!"
+        "Joy to the world, the Lord is come! Let earth receive her king!",
+        "I sing a little, but my music box is better. Ask me to play a song, and I'll wind it up!"
       ]
     },
     {
@@ -1245,7 +1252,8 @@
       "responses": [
         "Ask me about Santa, the reindeer, cookies, carols, or your wish list. Or ask for a joke, a fun fact, or a short story.",
         "I know all about Christmas movies, snowmen, hot cocoa, and tinsel. Try me!",
-        "You can ask me anything about the holidays. And if I don't know it, I'll make up something merry."
+        "You can ask me anything about the holidays. And if I don't know it, I'll make up something merry.",
+        "Ask me to play a song on my music box, or tell me to stop and I will. You can also ask about Santa, cookies, or your wish list."
       ]
     },
     {
@@ -1515,5 +1523,8 @@
       ],
       "responses": []
     }
+  ],
+  "songs": [
+    "*"
   ]
 }

@@ -233,3 +233,135 @@ def test_audio_io_initial_stereo_failure_resets_capturing():
     mock_stream.close.assert_called_once()
 
 
+
+
+# ---- interruptible playback (used for music) ----
+
+import threading as _threading
+import time as _time
+
+import sounddevice as _sd
+
+
+class FakeOutputStream:
+    """Stands in for sounddevice.OutputStream: feeds its callback from a thread until the callback stops it."""
+
+    instances = []
+    fail_open_at = None  # sample rate that raises PortAudioError when opened
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.played = []
+        self.aborted = False
+        self.closed = False
+        self._stop = _threading.Event()
+        self._thread = None
+        FakeOutputStream.instances.append(self)
+
+    def start(self):
+        if FakeOutputStream.fail_open_at == self.kwargs["samplerate"]:
+            raise _sd.PortAudioError("Invalid sample rate")
+        self._thread = _threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        frames = 512
+        while not self._stop.is_set():
+            out = np.zeros((frames, 1), dtype=np.float32)
+            try:
+                self.kwargs["callback"](out, frames, None, None)
+            except _sd.CallbackStop:
+                self.played.append(out[:, 0].copy())
+                self.kwargs["finished_callback"]()
+                return
+            self.played.append(out[:, 0].copy())
+            _time.sleep(0.002)
+
+    def abort(self):
+        self.aborted = True
+        self._stop.set()
+
+    def close(self):
+        self.closed = True
+        self._stop.set()
+
+
+@pytest.fixture
+def fake_stream(monkeypatch):
+    FakeOutputStream.instances = []
+    FakeOutputStream.fail_open_at = None
+    monkeypatch.setattr("core.audio_io.sd.OutputStream", FakeOutputStream)
+    return FakeOutputStream
+
+
+def test_interruptible_playback_plays_everything_with_volume(fake_stream):
+    """The whole clip reaches the stream, scaled by the volume, and the stream is closed."""
+    audio = AudioIO(volume=0.5)
+    data = np.full(3000, 0.4, dtype=np.float32)
+    assert audio.play_interruptible(data, sample_rate=44100) is True
+    stream = fake_stream.instances[0]
+    heard = np.concatenate(stream.played)[:3000]
+    assert np.allclose(heard, 0.2) and stream.closed and not stream.aborted
+    assert stream.kwargs["channels"] == 1 and stream.kwargs["samplerate"] == 44100
+
+
+def test_interruptible_playback_converts_16_bit_audio(fake_stream):
+    """16-bit samples are converted to floating point."""
+    audio = AudioIO(volume=1.0)
+    assert audio.play_interruptible(np.full(600, 16384, dtype=np.int16), sample_rate=44100) is True
+    assert np.allclose(np.concatenate(fake_stream.instances[0].played)[:600], 0.5)
+
+
+def test_interruptible_playback_stops_when_asked(fake_stream):
+    """When should_stop turns true the stream is aborted and closed, and False is returned."""
+    audio = AudioIO(volume=1.0)
+    polls = []
+
+    def should_stop():
+        polls.append(1)
+        return len(polls) >= 3
+
+    long_clip = np.zeros(44100 * 600, dtype=np.float32)  # ten minutes: it must not play to the end
+    started = _time.time()
+    assert audio.play_interruptible(long_clip, sample_rate=44100, should_stop=should_stop) is False
+    stream = fake_stream.instances[0]
+    assert stream.aborted and stream.closed and _time.time() - started < 2
+
+
+def test_interruptible_playback_honours_a_stop_requested_before_it_starts(fake_stream):
+    """A stop that was already requested ends playback at the first check."""
+    audio = AudioIO(volume=1.0)
+    assert audio.play_interruptible(np.zeros(44100 * 600, dtype=np.float32), 44100, lambda: True) is False
+    assert fake_stream.instances[0].aborted
+
+
+def test_interruptible_playback_never_uses_the_shared_stop(fake_stream, monkeypatch):
+    """It does not call sd.stop or sd.play, which would disturb speech playing on the shared stream."""
+    calls = []
+    monkeypatch.setattr("core.audio_io.sd.stop", lambda *a, **k: calls.append("stop"))
+    monkeypatch.setattr("core.audio_io.sd.play", lambda *a, **k: calls.append("play"))
+    audio = AudioIO(volume=1.0)
+    audio.play_interruptible(np.zeros(2000, dtype=np.float32), 44100, lambda: False)
+    audio.play_interruptible(np.zeros(44100 * 60, dtype=np.float32), 44100, lambda: True)
+    assert calls == []
+
+
+def test_interruptible_playback_falls_back_to_44100_and_remembers(fake_stream):
+    """A card that refuses 22050 Hz plays at 44100 Hz, doubling the samples, and keeps using that rate."""
+    fake_stream.fail_open_at = 22050
+    audio = AudioIO(volume=1.0)
+    assert audio.play_interruptible(np.full(1000, 0.3, dtype=np.float32), 22050) is True
+    rates = [s.kwargs["samplerate"] for s in fake_stream.instances]
+    assert rates == [22050, 44100]
+    assert len(np.concatenate(fake_stream.instances[1].played)[:2000]) == 2000
+    assert audio._output_rate_fallbacks[22050] == 44100
+    fake_stream.instances.clear()
+    assert audio.play_interruptible(np.full(1000, 0.3, dtype=np.float32), 22050) is True
+    assert [s.kwargs["samplerate"] for s in fake_stream.instances] == [44100]
+
+
+def test_interruptible_playback_other_rate_errors_propagate(fake_stream):
+    """A refused rate other than 22050 Hz is an error."""
+    fake_stream.fail_open_at = 16000
+    with pytest.raises(_sd.PortAudioError):
+        AudioIO(volume=1.0).play_interruptible(np.zeros(100, dtype=np.float32), 16000)

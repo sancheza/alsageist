@@ -276,9 +276,11 @@ Spoke: "Happy Halloween, mortals! Beware the crypt!"
 
 ---
 
-### 3.6 Hot-Swapping Personalities
+### 3.6 Switching Personalities
 
-#### Objective: Change the active character persona without restarting AlsaGeist.
+#### Objective: Change the active character persona without restarting AlsaGeist, and keep the choice across restarts and reboots.
+
+**Starting Host & Directory:** Raspberry Pi, any directory (Docker: prefix the command with `docker exec alsageist`)
 
 ```bash
 python3 scripts/alsageist_ctl.py personality grimjaw
@@ -286,7 +288,24 @@ python3 scripts/alsageist_ctl.py personality grimjaw
 
 Expected output:
 ```text
-Switched personality to 'grimjaw' (Grimjaw the Skeleton).
+✅ Personality switched to 'Grimjaw the Crypt Skeleton'.
+```
+
+Loading a new voice takes about 20 seconds on a Raspberry Pi 3. The new voice must already be installed (section 7.6); otherwise the command fails and the running persona continues.
+
+A switch made by this command or by voice (section 4.3) is saved in `data/active_personality.json`. The saved personality is used at the next start:
+
+| Order | Source | Used when |
+| :--- | :--- | :--- |
+| 1 | `--personality` on the command line | Always. |
+| 2 | `data/active_personality.json` | A personality was switched at run time, and its profile and voice are installed. |
+| 3 | `PERSONALITY` in `.env` | Nothing is saved. |
+| 4 | `grimjaw` | None of the above is set. |
+
+To make `.env` apply again, delete the saved choice and restart:
+
+```bash
+rm data/active_personality.json
 ```
 
 ---
@@ -391,9 +410,143 @@ AlsaGeist recognizes spoken system commands for poweroff, mode switching, and op
 | **Switch to Online Mode** | *"go online"*, *"switch to online mode"*, *"online mode"*, *"set mode online"*, *"reconnect"* | Forces online mode (`set_online(True)`) | *"NOW IN ONLINE MODE"* |
 | **Query Active Mode** | *"what mode are you in"*, *"what is your mode"*, *"are you online or offline"*, *"current mode"*, *"check mode"* | Queries current network operating mode | *"I am in online mode."* or *"I am in offline mode."* |
 | **Query Voice Model** | *"what is your voice model"*, *"what voice model are you using"*, *"what voice are you using"*, *"voice model"*, *"current voice model"* | Queries active Piper neural voice model | *"My voice model is <model>."* (e.g. *"My voice model is en GB alan medium."*) |
+| **Switch Personality** | *"switch to Jinglebones"*, *"change personality to Grimjaw"*, *"become Jinglebones"*, *"go back to Grimjaw"* | Asks for the verbal password (unless it was spoken in the same sentence), then asks *"Switch to <name>? Say yes to confirm."*. After *"yes"*, switches and saves the choice (section 3.6). | *"Switching to <name>. One moment."*, then the new persona's greeting in the new voice. |
 | **Query Dialogue Engine** | *"what is your dialogue engine"*, *"what engine are you using"*, *"dialogue engine"*, *"current engine"*, *"are you using intent or llm"* | Queries active conversational dialogue engine | *"The dialogue engine is intent."* or *"The dialogue engine is neural L L M."* |
 
+A switch needs the verbal password (when one is configured) and a spoken *"yes"* within 25 seconds of each question. *"No"* or any other answer cancels it. A name that is not installed, or a voice that is not installed, gets a spoken refusal and the current persona continues. Names match with or without spaces (*"jingle bones"*), and one misheard letter is tolerated.
+
 Spoken commands accommodate offline speech recognizer formatting (unpunctuated lowercase words, phonetic splits such as *"off line"* or *"on line"*), as well as polite wake prefixes (*"grimjaw"*, *"please"*, *"can you"*). Their spoken response lines are pre-warmed in `models/cache/` for zero-latency playback.
+
+---
+
+### 4.4 Playing Songs on the Music Box
+
+A personality with songs (Jinglebones) plays instrumental songs rendered by a built-in music-box synthesizer.
+
+| What | Where | Size |
+| :--- | :--- | :--- |
+| Score (note text) | `data/songs/<id>.json` | About 1 KB per song |
+| Rendered audio | `models/cache/songs/` on the Raspberry Pi | About 2.6 MB per minute of music, 16-bit mono |
+
+A song renders the first time it plays (about 2 seconds on a Raspberry Pi 3). Every later play loads the stored audio at once. While one song plays, the next song in a playlist is prepared in the background. `prewarm_cache.py` renders every song ahead of time (section 7.5). The audio cache is not part of git.
+
+#### Objective: Ask for a song, and stop it.
+
+| Goal | Spoken | Command (`alsageist_ctl.py`) |
+| :--- | :--- | :--- |
+| Play a named song | *"play Jingle Bells"*, *"I want to hear Silent Night"* | `play "jingle bells"` |
+| Play a random song | *"play random song"*, *"play a random Christmas song"*, *"play a Christmas song"* | `play` |
+| Play every song, once each, in random order | *"play all Christmas songs"*, *"play all songs"* | `play all` |
+| List the songs | | `songs` |
+| Stop the music (and any songs still to come) | *"stop"*, *"stop playing"*, *"stop the music"*, *"be quiet"*, *"that's enough"* | `stop` |
+| Stop the music | Press the arcade button (it does not change the volume while music plays) | |
+
+The personality introduces the song, then plays it. *"Sing Jingle Bells"* is a different request: the personality speaks the lyrics. A playlist leaves 1.5 seconds of silence between songs, and the microphone keeps listening for a stop throughout.
+
+**Starting Host & Directory:** Raspberry Pi, any directory (Docker: prefix with `docker exec alsageist`)
+
+```bash
+python3 scripts/alsageist_ctl.py songs
+```
+
+Expected output (shortened):
+```text
+✅ Songs: Angels We Have Heard on High (angels_we_have_heard_on_high), Auld Lang Syne (auld_lang_syne), ...
+```
+
+While a song plays, `status` shows `Now Playing:       Silent Night`.
+
+**Spoken stop**
+
+- The microphone stays on during a song and listens only for a few stop words, using the offline speech model (`models/vosk-model-small-en-us-0.15`).
+- The speaker is close to the microphone. At volume 50%, music reaches the microphone about 15 times louder than normal speech. Speak up, or press the button.
+- Set `SONG_VOICE_STOP=false` to keep the microphone muted during songs. The button and `alsageist_ctl.py stop` still work.
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `SONG_VOLUME` | `1.0` | Song loudness relative to the volume setting (`0.0` to `1.0`). |
+| `SONG_VOICE_STOP` | `true` | Listen for a spoken stop during songs. |
+
+**Included songs (30)**
+
+| Song | Id |
+| :--- | :--- |
+| Angels We Have Heard on High | `angels_we_have_heard_on_high` |
+| Auld Lang Syne | `auld_lang_syne` |
+| Away in a Manger | `away_in_a_manger` |
+| Carol of the Bells | `carol_of_the_bells` |
+| Dance of the Sugar Plum Fairy | `dance_of_the_sugar_plum_fairy` |
+| Deck the Halls | `deck_the_halls` |
+| Ding Dong Merrily on High | `ding_dong_merrily_on_high` |
+| God Rest Ye Merry, Gentlemen | `god_rest_ye_merry_gentlemen` |
+| Good King Wenceslas | `good_king_wenceslas` |
+| Hark! The Herald Angels Sing | `hark_the_herald_angels_sing` |
+| I Saw Three Ships | `i_saw_three_ships` |
+| In the Bleak Midwinter | `in_the_bleak_midwinter` |
+| It Came Upon the Midnight Clear | `it_came_upon_the_midnight_clear` |
+| Jingle Bells | `jingle_bells` |
+| Jolly Old Saint Nicholas | `jolly_old_saint_nicholas` |
+| Joy to the World | `joy_to_the_world` |
+| O Christmas Tree | `o_christmas_tree` |
+| O Come, All Ye Faithful | `o_come_all_ye_faithful` |
+| O Come, O Come, Emmanuel | `o_come_o_come_emmanuel` |
+| O Holy Night | `o_holy_night` |
+| O Little Town of Bethlehem | `o_little_town_of_bethlehem` |
+| Silent Night | `silent_night` |
+| The Coventry Carol | `coventry_carol` |
+| The First Noel | `the_first_noel` |
+| The Holly and the Ivy | `the_holly_and_the_ivy` |
+| The Twelve Days of Christmas | `the_twelve_days_of_christmas` |
+| The Wassail Song | `the_wassail_song` |
+| We Three Kings | `we_three_kings` |
+| We Wish You a Merry Christmas | `we_wish_you_a_merry_christmas` |
+| What Child Is This | `what_child_is_this` |
+
+All are public-domain melodies. Jingle Bells, Silent Night and We Wish You a Merry Christmas are written out directly. Dance of the Sugar Plum Fairy is the right-hand melody of a public-domain piano score. The other 26 are converted from the LilyPond sources in the public-domain collection *A Collection of Christmas Carols* (github.com/bbloomf/christmas-carols). A song file's `source` field says which.
+
+Songs that are still under copyright are not included. They can be added as custom songs (below).
+
+**Adding your own songs**
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+Put song files in `data/custom_songs/`. The folder is ignored by git and is part of the `data` volume. A personality whose profile lists `"songs": ["*"]` plays every installed song. A song file with the same id as an included song replaces it.
+
+1. A song written as notes, `data/custom_songs/<id>.json`:
+
+```json
+{
+  "id": "my_song",
+  "title": "My Song",
+  "spoken_titles": ["my song"],
+  "tempo": 120,
+  "transpose": 12,
+  "wind_down_beats": 4,
+  "parts": ["C4:1 E4:1 G4:2 | G4+C5:4"]
+}
+```
+
+| Field | Meaning |
+| :--- | :--- |
+| `id`, `title` | Required. The id is the file's name without `.json`. |
+| `spoken_titles` | Names that match when requested by voice. |
+| `tempo` | Beats per minute (a beat is a quarter note). |
+| `transpose` | Semitones added when playing. `12` plays one octave higher, as a music box does. |
+| `wind_down_beats` | Number of final beats that slow down, as a music box winding down. `0` turns it off. |
+| `parts` | Each part is notes separated by spaces. `C4:1` is middle C for one beat, `F#4:0.5` half a beat, `Bb3:1/3` a third of a beat, `R:1` a one-beat rest, `E4+G4:2` a two-beat chord. `\|` marks a bar and is ignored. |
+
+2. A song supplied as audio, `data/custom_songs/<id>.json` next to a 16-bit WAV file:
+
+```json
+{
+  "id": "my_recording",
+  "title": "My Recording",
+  "spoken_titles": ["my recording"],
+  "audio": "my_recording.wav"
+}
+```
+
+Restart is not needed: songs are read when requested.
 
 ---
 
@@ -861,6 +1014,8 @@ Profile 'data/personalities/grimjaw.json' updated successfully.
 
 On Raspberry Pi 3 hardware, synthesizing a new phrase on the CPU takes 4–6 seconds. Pre-warming pre-renders audio to disk cache (`models/cache/*.npy`) so playback starts in under 1 millisecond.
 
+For a personality with songs, the script also renders every song into `models/cache/songs/`.
+
 1. Pre-warm dialogue on bare metal:
 
 ```bash
@@ -939,8 +1094,8 @@ PERSONALITY=jinglebones ./scripts/prewarm_cache.py --all
 | :--- | :--- |
 | New image or pulled code | Adds the Jinglebones profile, speaker support, and the `--voice vctk` download. Grimjaw stays active: `PERSONALITY` in `.env` is unchanged. |
 | Jinglebones voice (`en_GB-vctk-medium`, about 77 MB) | Not part of the image. Installed once into `models/piper/` on the host. |
-| `alsageist_ctl.py personality jinglebones` | Takes effect at once. Reverts to the `PERSONALITY` value in `.env` when the container or service restarts. |
-| `PERSONALITY=jinglebones` in `.env` | Permanent. Applies after the container is recreated or the service is restarted. |
+| Switching to Jinglebones (by voice or with `alsageist_ctl.py personality jinglebones`) | Takes effect at once and is remembered across restarts and reboots (section 3.6). |
+| `PERSONALITY` in `.env` | The starting personality until a switch is saved. A saved switch takes priority. |
 | Grimjaw's profile, overrides, voice, audio cache, and logs | Unchanged. Cached audio is stored per voice and speaker, so the two personalities never share entries. |
 
 **Docker**
@@ -966,7 +1121,7 @@ Successfully saved /app/models/piper/en_GB-vctk-medium.onnx (SHA-256 verified)
 Successfully saved /app/models/piper/en_GB-vctk-medium.onnx.json (SHA-256 verified)
 ```
 
-3. Switch to Jinglebones:
+3. Switch to Jinglebones, by voice (*"alsageist, switch to Jinglebones"*, then *"yes"*) or with the command:
 
 ```bash
 docker exec alsageist python3 scripts/alsageist_ctl.py personality jinglebones
@@ -977,19 +1132,15 @@ Expected output:
 ✅ Personality switched to 'Jinglebones the Christmas Skeleton'.
 ```
 
-4. Make the switch permanent: set `PERSONALITY=jinglebones` in `.env`, then recreate the container:
+The choice is remembered across restarts and reboots.
 
-```bash
-docker compose up -d --force-recreate
-```
-
-5. Pre-render the dialogue audio (section 7.5):
+4. Pre-render the dialogue audio (section 7.5):
 
 ```bash
 docker exec alsageist python3 scripts/prewarm_cache.py --personality jinglebones --all
 ```
 
-6. Verify the active personality:
+5. Verify the active personality:
 
 ```bash
 docker exec alsageist python3 scripts/alsageist_ctl.py status
@@ -1001,7 +1152,7 @@ Expected output (line shown):
 ```
 
 > [!NOTE]
-> To return to Grimjaw, run the step 3 command with `grimjaw`. For a permanent return, set `PERSONALITY=grimjaw` in `.env` and recreate the container.
+> To return to Grimjaw, run the step 3 command with `grimjaw`, or say *"alsageist, switch to Grimjaw"*.
 
 **Bare metal**
 
@@ -1014,19 +1165,16 @@ Expected output (line shown):
 python3 scripts/download_model.py --voice vctk
 ```
 
-3. Switch without a restart (reverts at the next restart):
-
-```bash
-./scripts/alsageist_ctl.py personality jinglebones
-```
-
-4. Make the switch permanent: set `PERSONALITY=jinglebones` in `.env`, then restart:
+3. Restart the service so it runs the updated code, then switch, by voice (*"alsageist, switch to Jinglebones"*, then *"yes"*) or with the command:
 
 ```bash
 sudo systemctl restart alsageist.service
+./scripts/alsageist_ctl.py personality jinglebones
 ```
 
-5. Pre-render the dialogue audio:
+The choice is remembered across restarts and reboots.
+
+4. Pre-render the dialogue audio:
 
 ```bash
 ./venv/bin/python3 scripts/prewarm_cache.py --personality jinglebones --all
@@ -1038,6 +1186,7 @@ sudo systemctl restart alsageist.service
 | :--- | :--- | :--- |
 | `Failed to switch personality: Piper model not found at .../en_GB-vctk-medium.onnx` | The voice is not installed. Grimjaw keeps running. | Run the voice download (step 2). |
 | `Personality profile not found: 'jinglebones'` | The container still runs the old image, or the checkout is not updated. | `docker compose pull` and recreate, or `git pull origin main`. |
+| A `PERSONALITY` change in `.env` has no effect | A personality switched at run time is remembered and takes priority. | Switch with the command or by voice, or run `rm data/active_personality.json` and restart. |
 | The container restarts repeatedly after setting `PERSONALITY=jinglebones` | The voice is missing and the container cannot reach the internet to download it. | Set `PERSONALITY=grimjaw`, recreate the container, then install the voice (step 2) before switching. |
 | `invalid choice: 'vctk'` from `download_model.py` | The script is from before the upgrade. | Update the image (Docker) or run `git pull origin main` (bare metal). |
 
@@ -1054,6 +1203,7 @@ A voice model with several speakers (such as `en_GB-vctk-medium`) takes a speake
 | :--- | :--- |
 | `speaker` | Speaker number within the voice model. Omit it for a single-speaker voice. |
 | `prompt_rules` | Optional text that replaces the shared spoken-dialogue rules in the LLM system prompt. |
+| `songs` | Song ids the personality may play on request (`["*"]` means every installed song; section 4.4). Omit it for a personality without songs. |
 
 The speaker numbers are listed under `speaker_id_map` in `~/alsageist/models/piper/en_GB-vctk-medium.onnx.json` on the Raspberry Pi.
 

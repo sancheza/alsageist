@@ -7,8 +7,9 @@ by accommodating lowercased unpunctuated text, compounding variations ('off line
 vs 'offline'), and optional conversational prefixes.
 """
 
+import difflib
 import re
-from typing import Optional, Tuple
+from typing import Callable, Mapping, NamedTuple, Optional, Tuple, Union
 
 from core.intent_builder import normalize_query
 
@@ -194,6 +195,42 @@ def is_verbal_password(user_text: str, password: Optional[str] = "alsageist") ->
     return bool(re.search(pwd_regex, clean, re.IGNORECASE))
 
 
+def strip_prefix(clean: str) -> str:
+    """Remove polite and wake-word prefixes ('hey', 'please', 'jinglebones') from normalized text.
+
+    Args:
+        clean: Normalized transcribed speech.
+    """
+    return _PREFIX_PATTERN.sub("", clean).strip()
+
+
+def _strip_password(clean: str, password: Optional[str]) -> Tuple[str, bool, bool]:
+    """Remove a spoken verbal password from normalized text.
+
+    Args:
+        clean: Normalized transcribed speech.
+        password: Configured verbal password, or None / 'none' / 'off' / 'false' for no password.
+
+    Returns:
+        Tuple of (text without the password, whether the password was spoken, whether a password is required).
+    """
+    clean_password = normalize_query(password) if password else ""
+    if not clean_password or clean_password in ("none", "off", "false"):
+        return clean, False, False
+    if clean_password == "alsageist":
+        pwd_regex = _DEFAULT_PASSWORD_ALIASES_REGEX
+    else:
+        pwd_regex = (
+            r"\b(?:(?:(?:the|my|verbal)\s+)?password(?:\s+is)?\s+)?"
+            + re.escape(clean_password) +
+            r"(?:\s+(?:is\s+the\s+)?password)?\b"
+        )
+    pwd_pattern = re.compile(pwd_regex, re.IGNORECASE)
+    if not pwd_pattern.search(clean):
+        return clean, False, True
+    return re.sub(r"\s+", " ", pwd_pattern.sub(" ", clean)).strip(), True, True
+
+
 def match_voice_command_detailed(
     user_text: str, password: Optional[str] = None
 ) -> Tuple[Optional[str], Optional[str]]:
@@ -211,24 +248,7 @@ def match_voice_command_detailed(
     if not user_text or not user_text.strip():
         return None, None
 
-    clean = normalize_query(user_text)
-
-    has_password = False
-    clean_password = normalize_query(password) if password else ""
-    if clean_password and clean_password not in ("none", "off", "false"):
-        if clean_password == "alsageist":
-            pwd_regex = _DEFAULT_PASSWORD_ALIASES_REGEX
-        else:
-            pwd_regex = (
-                r"\b(?:(?:(?:the|my|verbal)\s+)?password(?:\s+is)?\s+)?"
-                + re.escape(clean_password) +
-                r"(?:\s+(?:is\s+the\s+)?password)?\b"
-            )
-        pwd_pattern = re.compile(pwd_regex, re.IGNORECASE)
-        if pwd_pattern.search(clean):
-            has_password = True
-            clean = pwd_pattern.sub(" ", clean)
-            clean = re.sub(r"\s+", " ", clean).strip()
+    clean, has_password, password_required = _strip_password(normalize_query(user_text), password)
 
     stripped = _PREFIX_PATTERN.sub("", clean).strip()
     if not stripped:
@@ -273,7 +293,7 @@ def match_voice_command_detailed(
         return None, None
 
     # Check privilege authorization if password is required
-    if clean_password and clean_password not in ("none", "off", "false"):
+    if password_required:
         if matched_cmd in PRIVILEGED_COMMANDS and not has_password:
             return COMMAND_ACCESS_DENIED, matched_cmd
 
@@ -299,3 +319,117 @@ def match_voice_command(user_text: str, password: Optional[str] = None) -> Optio
     """
     effective_cmd, _ = match_voice_command_detailed(user_text, password=password)
     return effective_cmd
+
+
+# Personality switch: "switch to jinglebones", "change personality to grimjaw", "become the christmas skeleton"
+_SWITCH_PERSONALITY_PATTERN = re.compile(
+    r"^(?:switch|change|swap|turn|become|be|go\s+back)(?:\s+(?:over\s+)?(?:to|into))?\s+(?P<rest>.+)$",
+    re.IGNORECASE,
+)
+_PERSONALITY_WORDS = re.compile(r"\b(?:personality|persona|character)\b", re.IGNORECASE)
+_PERSONALITY_FILLER = re.compile(r"\b(?:the|my|a|new|different|another|of|called|named|to|mode)\b", re.IGNORECASE)
+
+# Spoken answers to a confirmation question. A refusal is checked first.
+_NO_PATTERN = re.compile(r"\b(?:no|nope|nah|cancel|never\s*mind|don'?t|do\s+not|stop|negative|wait)\b", re.IGNORECASE)
+_YES_PATTERN = re.compile(
+    r"\b(?:yes|yeah|yep|yup|sure|confirm(?:ed)?|do\s+it|go\s+ahead|affirmative|correct|okay|ok)\b",
+    re.IGNORECASE,
+)
+
+PERSONALITY_MATCH_CUTOFF = 0.8
+
+
+class PersonalityRequest(NamedTuple):
+    """A spoken request to change personality."""
+
+    personality: Optional[str]  # installed personality name, or None when the spoken name is unknown
+    spoken: str  # the name as spoken, after removing filler words
+    authorized: bool  # False when a verbal password is required and was not spoken
+
+
+def _squash(text: str) -> str:
+    """Lowercase text and keep only letters and digits, so 'jingle bones' equals 'jinglebones'."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def resolve_spoken_personality(spoken: str, known: Mapping[str, str]) -> Optional[str]:
+    """Match a spoken personality name to an installed personality.
+
+    Matches the personality name or its display name ('Jinglebones the Christmas
+    Skeleton' also answers to 'jinglebones'), ignoring spaces and case, then allows
+    one slightly misheard name when it points to a single personality.
+
+    Args:
+        spoken: Name as transcribed from speech.
+        known: Mapping of personality name to display name.
+
+    Returns:
+        The personality name, or None when nothing (or more than one personality) matches.
+    """
+    target = _squash(spoken)
+    if not target:
+        return None
+    keys = {}
+    for name, display in known.items():
+        for label in (name, display, display.split(" the ")[0]):
+            squashed = _squash(label)
+            if squashed:
+                keys.setdefault(squashed, name)
+    if target in keys:
+        return keys[target]
+    close = difflib.get_close_matches(target, list(keys), n=3, cutoff=PERSONALITY_MATCH_CUTOFF)
+    owners = {keys[key] for key in close}
+    return owners.pop() if len(owners) == 1 else None
+
+
+def match_personality_request(
+    user_text: str,
+    known: Union[Mapping[str, str], Callable[[], Mapping[str, str]]],
+    password: Optional[str] = None,
+) -> Optional[PersonalityRequest]:
+    """Recognize a spoken request to switch personality.
+
+    A phrase such as 'switch to jinglebones' is a request when the name matches an
+    installed personality. A phrase that says 'personality', 'persona' or 'character' is
+    a request even when the name is unknown, so the visitor hears that it was not understood.
+
+    Args:
+        user_text: Transcribed speech.
+        known: Mapping of installed personality name to display name, or a function returning it
+            (called only when the speech looks like a switch request).
+        password: Configured verbal password, or None for no password.
+
+    Returns:
+        The request, or None when the speech is not a personality switch.
+    """
+    if not user_text or not user_text.strip():
+        return None
+    clean, has_password, password_required = _strip_password(normalize_query(user_text), password)
+    stripped = _PREFIX_PATTERN.sub("", clean).strip()
+    match = _SWITCH_PERSONALITY_PATTERN.match(stripped)
+    if not match:
+        return None
+    rest = match.group("rest")
+    explicit = bool(_PERSONALITY_WORDS.search(rest))
+    spoken = re.sub(r"\s+", " ", _PERSONALITY_FILLER.sub(" ", _PERSONALITY_WORDS.sub(" ", rest))).strip()
+    personality = resolve_spoken_personality(spoken, known() if callable(known) else known)
+    if personality is None and not explicit:
+        return None
+    return PersonalityRequest(personality, spoken, has_password or not password_required)
+
+
+def confirmation_answer(user_text: str) -> Optional[bool]:
+    """Interpret a spoken answer to a yes-or-no question.
+
+    Args:
+        user_text: Transcribed speech.
+
+    Returns:
+        True for yes, False for no, None when the speech is neither.
+    """
+    clean = normalize_query(user_text or "")
+    if _NO_PATTERN.search(clean):
+        return False
+    if _YES_PATTERN.search(clean):
+        return True
+    return None

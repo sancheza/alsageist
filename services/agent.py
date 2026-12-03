@@ -13,16 +13,27 @@ import threading
 import time
 from typing import Optional, Tuple
 
-from core import system_utils, voice_commands, voice_config, wifi_manager
+from core import (
+    music_box,
+    personality_state,
+    song_cache,
+    song_library,
+    stop_listener,
+    system_utils,
+    voice_commands,
+    voice_config,
+    wifi_manager,
+)
 from core.audio_io import AudioIO
 from core.config import VERSION
 from core.control_server import ControlServer
 from core.dialogue_interface import DialogueEngine
-from core.env_utils import env_bool
+from core.env_utils import env_bool, env_float
 from core.intent_builder import (
     DEFAULT_ANNOUNCEMENTS,
     DEFAULT_GREETING_TEMPLATE,
     PersonalityProfile,
+    list_personalities,
     load_personality,
 )
 from core.led_controller import LEDState, create_led_controller
@@ -45,6 +56,9 @@ from services.tts_service import PiperTTSService
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IDLE_RESET_SEC = 10.0  # silence after which the next visitor starts a fresh conversation
 LOW_POWER_QUIET_SEC = 10.0  # no spoken low-power line within this time of a conversation
+SONG_STOP_WAIT_SEC = 2.0  # longest wait for the music to stop (shorter than the control command timeout)
+SONG_GAP_SEC = 1.5  # silence between songs when several play in a row
+PERSONALITY_ANSWER_WINDOW_SEC = 25.0  # time allowed to give the password or answer yes or no
 # One-off answers (live data and LLM replies): their audio is not cached, so they do not fill
 # the memory and SD-card caches or push the pre-warmed profile lines out of them.
 UNCACHED_INTENTS = (INTENT_TIME, INTENT_WEATHER, "llm_generated", "llm_fallback_custom")
@@ -59,6 +73,15 @@ DEFAULT_LOW_POWER_LINE = "My power supply is too weak. Please check the power ad
 
 class AlsaGeistAgent:
     """Autonomous conversational agent orchestrator."""
+
+    # Song state. These are replaced, never changed in place, so a shared default is safe.
+    _song_active = False
+    _song_listener = None
+    _song_thread = None
+    _song_stop_requested = False
+    _song_title = ""
+    _last_song_id = None
+    _pending_songs = None
 
     def __init__(self, args: argparse.Namespace) -> None:
         """Initialize all subsystems.
@@ -82,8 +105,17 @@ class AlsaGeistAgent:
         self._idle_reset_done = False
         self._consecutive_filtered_turns = 0
         self._pending_privileged_command = None
+        self._pending_personality = None  # (stage, personality name, timestamp) while a switch awaits an answer
+        self._pending_songs = None  # songs to start once the spoken introduction has finished
+        self._song_active = False  # a song is playing; the microphone listens for a stop word instead of speech
+        self._song_listener = None
+        self._song_thread = None
+        self._song_stop_requested = False
+        self._song_title = ""
+        self._last_song_id = None
+        self._personality_state_file = personality_state.default_state_path(REPO_ROOT)
 
-        personality = getattr(args, "personality", "grimjaw")
+        personality = self._startup_personality(args)
         self.profile: Optional[PersonalityProfile] = self._load_profile(personality)
 
         # Start control server immediately so socket is available during model loading
@@ -147,6 +179,50 @@ class AlsaGeistAgent:
     # ------------------------------------------------------------------
     # Construction helpers
     # ------------------------------------------------------------------
+
+    def _startup_personality(self, args: argparse.Namespace) -> str:
+        """Choose the personality to start with.
+
+        Order: a personality named on the command line, then the one remembered from the
+        last switch (when its profile and voice are installed), then $PERSONALITY or grimjaw.
+
+        Args:
+            args: Parsed command-line arguments.
+
+        Returns:
+            Personality name or JSON path.
+        """
+        requested = getattr(args, "personality", "grimjaw")
+        if getattr(args, "personality_from_cli", False):
+            return requested
+        saved = personality_state.load(self._personality_state_file)
+        if not saved or saved == requested:
+            return requested
+        profile = self._load_profile(saved)
+        voice_path = (
+            voice_config.resolve_agent_voice_config(
+                profile=profile,
+                model_path=getattr(args, "model_path", None) or os.environ.get("MODEL_PATH"),
+                repo_root=REPO_ROOT,
+            )[0]
+            if profile
+            else None
+        )
+        if voice_path and os.path.isfile(voice_path):
+            print(f"Starting as the remembered personality '{saved}' (instead of '{requested}').")
+            return saved
+        print(f"Warning: remembered personality '{saved}' is not usable (profile or voice missing); using '{requested}'.")
+        return requested
+
+    def _remember_personality(self, name_or_path: str) -> None:
+        """Save the active personality so the next start uses it. A failure is reported, not raised."""
+        path = getattr(self, "_personality_state_file", None)
+        if not path or not personality_state.is_saveable(name_or_path):
+            return
+        try:
+            personality_state.save(path, name_or_path)
+        except (OSError, ValueError) as exc:
+            print(f"Warning: could not remember the personality '{name_or_path}': {exc}")
 
     @staticmethod
     def _load_profile(name_or_path: str, strict: bool = False) -> Optional[PersonalityProfile]:
@@ -496,6 +572,7 @@ class AlsaGeistAgent:
         with self._state_lock:
             with self._mic_lock:
                 self.is_disabled = True
+                self._song_stop_requested = True
                 self.audio.mute_capture()
             self.audio.stop_playback()
             self.reset_dialogue()
@@ -566,6 +643,7 @@ class AlsaGeistAgent:
                 self.tts = tts
                 self.basic_info = info
                 self.logger.persona_name = profile.display_name
+            self._remember_personality(name_or_path)
             return profile
 
     def _reuse_or_build_tts(self, profile: PersonalityProfile) -> PiperTTSService:
@@ -691,6 +769,10 @@ class AlsaGeistAgent:
     def _on_button_press(self) -> None:
         """Handle arcade button press: cycle volume by 10% and announce new level."""
         if self.is_disabled:
+            return
+
+        if self.stop_song(announce=False):
+            print("\n[BUTTON] Button pressed: music stopped.")
             return
 
         current_vol = round(self.audio.volume, 2)
@@ -843,6 +925,10 @@ class AlsaGeistAgent:
         if frame is None:
             return
 
+        if self._song_active:
+            self._listen_for_stop(frame)
+            return
+
         _is_speech, completed, utterance = self.vad.process_frame(frame)
 
         if self.vad.is_speaking:
@@ -990,6 +1076,307 @@ class AlsaGeistAgent:
 
         return self._announcement("offline_mode"), command
 
+    # ------------------------------------------------------------------
+    # Songs
+    # ------------------------------------------------------------------
+
+    def playable_songs(self) -> dict:
+        """Return the songs the active personality may play, by song id (empty when it has none)."""
+        profile = self.active_profile
+        if profile is None or not getattr(profile, "songs", None):
+            return {}
+        return song_library.select_songs(song_library.list_songs(), profile.songs)
+
+    @property
+    def song_playing(self) -> bool:
+        """Return True while a song is playing."""
+        return bool(self._song_active)
+
+    @property
+    def song_title(self) -> str:
+        """Return the title of the song now playing (empty when none)."""
+        return self._song_title if self._song_active else ""
+
+    def _begin_song_request(self, request: "song_library.SongRequest") -> Tuple[str, str]:
+        """Answer a spoken request to play music and queue the songs to start after the answer is spoken.
+
+        Args:
+            request: The recognized request.
+
+        Returns:
+            Tuple of (response_text, matched_intent).
+        """
+        songs = self.playable_songs()
+        if request.play_all:
+            queue = song_library.shuffled(songs, first_not=self._last_song_id)
+            if not queue:
+                return self._announcement("song_unknown"), "system_song_unknown"
+            self._pending_songs = queue
+            return self._announcement("song_playlist_template").format(count=len(queue)), "system_song_play_all"
+        song = request.song
+        if song is None and request.random:
+            song = song_library.choose_random(songs, avoid=self._last_song_id)
+        if song is None:
+            return self._announcement("song_unknown"), "system_song_unknown"
+        self._pending_songs = [song]
+        return self._announcement("song_playing_template").format(title=song.title), "system_song_play"
+
+    def play_song(self, name: Optional[str] = None) -> "music_box.Song":
+        """Start a song by name, or any song when no name is given.
+
+        Args:
+            name: Song id or title, or None for a random song.
+
+        Returns:
+            The song that is starting.
+
+        Raises:
+            KeyError: If the personality has no song with that name.
+            RuntimeError: If the display is asleep.
+        """
+        songs = self.playable_songs()
+        song = song_library.choose_random(songs, avoid=self._last_song_id) if not name else song_library.resolve_title(name, songs)
+        if song is None:
+            raise KeyError(f"No song named '{name}'." if name else "No songs are available.")
+        self.start_songs([song])
+        return song
+
+    def play_all_songs(self) -> list:
+        """Start every song the personality has, once each, in random order.
+
+        Returns:
+            The songs in the order they will play.
+
+        Raises:
+            KeyError: If the personality has no songs.
+            RuntimeError: If the display is asleep.
+        """
+        queue = song_library.shuffled(self.playable_songs(), first_not=self._last_song_id)
+        if not queue:
+            raise KeyError("No songs are available.")
+        self.start_songs(queue)
+        return queue
+
+    def start_song(self, song: "music_box.Song") -> None:
+        """Play one song in the background, replacing any music already playing."""
+        self.start_songs([song])
+
+    def start_songs(self, songs: list) -> None:
+        """Play songs one after another in the background, replacing any music already playing.
+
+        Args:
+            songs: Songs to play, in order.
+
+        Raises:
+            RuntimeError: If the display is asleep.
+        """
+        if self.is_disabled:
+            raise RuntimeError("Display is disabled (sleep mode); enable it first.")
+        self.stop_song(announce=False)
+        self._song_stop_requested = False
+        thread = threading.Thread(target=self._song_worker, args=(list(songs),), daemon=True, name="AlsaGeist-Song")
+        self._song_thread = thread
+        thread.start()
+
+    def stop_song(self, announce: bool = True) -> bool:
+        """Stop the music: the song that is playing and any songs still to come.
+
+        Args:
+            announce: Speak a short acknowledgement afterwards.
+
+        Returns:
+            True if music was playing or starting.
+        """
+        thread = self._song_thread
+        if not self._song_active and (thread is None or not thread.is_alive()):
+            return False
+        # The music thread polls this flag, so a stop works even before the sound has started, and it
+        # never touches speech that may be playing.
+        self._song_stop_requested = True
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=SONG_STOP_WAIT_SEC)
+            if thread.is_alive():
+                print("Warning: the music did not stop within the expected time.")
+        if announce:
+            self.speak(self._announcement("song_stopped"), blocking=False)
+        return True
+
+    def _build_stop_listener(self) -> Optional["stop_listener.StopListener"]:
+        """Create the stop-word listener, or None when voice stop is off or unavailable."""
+        if not env_bool("SONG_VOICE_STOP", True) or self._user_muted:
+            return None
+        try:
+            recognizer = self.stt.keyword_recognizer(stop_listener.grammar_json(), sample_rate=self.audio.sample_rate)
+        except Exception as exc:  # a recognizer problem must not stop the music from playing
+            print(f"Warning: spoken stop is unavailable ({exc}); use the button or alsageist_ctl.py stop.")
+            return None
+        return stop_listener.StopListener(recognizer) if recognizer is not None else None
+
+    def _prepare_song_in_background(self, song: "music_box.Song") -> None:
+        """Render a song into the cache while the current one plays, so there is no wait between songs."""
+        def work() -> None:
+            try:
+                song_cache.load_or_render(song)
+            except Exception as exc:  # a problem here shows up when the song's turn comes
+                print(f"Warning: could not prepare '{song.id}': {exc}")
+
+        threading.Thread(target=work, daemon=True, name="AlsaGeist-SongPrep").start()
+
+    def _song_worker(self, songs: list) -> None:
+        """Play songs in order, keeping the microphone open for a spoken stop until the last one ends."""
+        generation = -1
+        try:
+            with self._audio_lock:  # one thing at a time on the speaker: speech waits for the music, and the reverse
+                first = True
+                for index, song in enumerate(songs):
+                    if self._song_stop_requested or self.is_disabled:
+                        break
+                    try:
+                        samples, rate = song_cache.load_or_render(song)
+                    except Exception as exc:  # one bad song must not end the playlist
+                        print(f"Song Error: could not load '{song.id}': {type(exc).__name__}: {exc}")
+                        continue
+                    if self._song_stop_requested:
+                        break
+                    if first:
+                        first = False
+                        generation = self._begin_music()
+                    self._song_title = song.title
+                    self._last_song_id = song.id
+                    if index + 1 < len(songs):
+                        self._prepare_song_in_background(songs[index + 1])
+                    print(f"[SONG] Playing '{song.title}'" + (" (say stop to end it)" if self._song_listener else ""))
+                    gain = env_float("SONG_VOLUME", 1.0)
+                    self.audio.play_interruptible(
+                        samples * gain if gain != 1.0 else samples,
+                        sample_rate=rate,
+                        should_stop=lambda: self._song_stop_requested or self.is_disabled,
+                    )
+                    if index + 1 < len(songs):
+                        deadline = time.time() + SONG_GAP_SEC
+                        while time.time() < deadline and not (self._song_stop_requested or self.is_disabled):
+                            time.sleep(0.1)
+        except Exception as exc:  # render or audio-device errors must not end the service
+            print(f"Song Error: {type(exc).__name__}: {exc}")
+        finally:
+            self._song_active = False
+            self._song_listener = None
+            if generation >= 0:
+                time.sleep(0.4)  # let the last notes die away before listening for speech again
+                with self._mic_lock:
+                    if generation == self._playback_generation and not self.is_disabled:
+                        if not self._user_muted:
+                            self.audio.unmute_capture()
+                        self.vad.reset()
+                        self.led.set_state(LEDState.IDLE)
+
+    def _begin_music(self) -> int:
+        """Set up the microphone, LED and stop listener for the start of music. Returns the playback generation."""
+        listener = self._build_stop_listener()
+        with self._mic_lock:
+            self._playback_generation += 1
+            generation = self._playback_generation
+            self.led.set_state(LEDState.SPEAKING)
+            self._song_listener = listener
+            if listener is not None:
+                self.audio.unmute_capture()
+            else:
+                self.audio.mute_capture()
+            self._song_active = True
+        return generation
+
+    def _listen_for_stop(self, frame) -> None:
+        """Pass one microphone frame to the stop-word listener while a song plays."""
+        listener = self._song_listener
+        if listener is None:
+            return
+        try:
+            heard = listener.feed(frame)
+        except Exception as exc:  # recognizer errors end voice stop, not the music
+            print(f"Warning: spoken stop stopped working ({exc}).")
+            self._song_listener = None
+            return
+        if heard:
+            print("[SONG] Stop heard; stopping the music.")
+            self._note_activity()
+            self.stop_song(announce=True)
+
+    def _personality_label(self, name: str) -> str:
+        """Return the spoken name of an installed personality (its display name)."""
+        return list_personalities().get(name, name)
+
+    def _begin_personality_request(self, request: "voice_commands.PersonalityRequest") -> Tuple[str, str]:
+        """Start a spoken personality switch: check the name, then ask for the password or a yes.
+
+        Args:
+            request: The recognized request.
+
+        Returns:
+            Tuple of (response_text, matched_intent).
+        """
+        if request.personality is None:
+            return self._announcement("personality_unknown"), "system_personality_unknown"
+        label = self._personality_label(request.personality)
+        current = self.active_profile
+        if current is not None and current.personality == request.personality:
+            return self._announcement("personality_already_template").format(name=label), "system_personality_already"
+        if not request.authorized:
+            self._pending_personality = ("password", request.personality, time.time())
+            return self._announcement("access_denied"), voice_commands.COMMAND_ACCESS_DENIED
+        self._pending_personality = ("confirm", request.personality, time.time())
+        return self._announcement("personality_confirm_template").format(name=label), "system_personality_confirm"
+
+    def _continue_personality_request(self, user_text: str) -> Optional[Tuple[str, str]]:
+        """Handle the answer to a pending personality switch.
+
+        Args:
+            user_text: Transcribed speech.
+
+        Returns:
+            Tuple of (response_text, matched_intent), or None when the speech is not an answer
+            (the request is dropped and the speech is handled as normal dialogue).
+        """
+        stage, name, started = self._pending_personality
+        self._pending_personality = None
+        if time.time() - started > PERSONALITY_ANSWER_WINDOW_SEC:
+            return None
+        if stage == "password":
+            if voice_commands.is_verbal_password(user_text, password=getattr(self, "voice_command_password", None)):
+                self._pending_personality = ("confirm", name, time.time())
+                return (
+                    self._announcement("personality_confirm_template").format(name=self._personality_label(name)),
+                    "system_personality_confirm",
+                )
+            return None
+        answer = voice_commands.confirmation_answer(user_text)
+        if answer is None:
+            return None
+        if not answer:
+            current = self.active_profile
+            keep = current.display_name if current else "myself"
+            return self._announcement("personality_cancelled_template").format(name=keep), "system_personality_cancelled"
+        return self._execute_personality_switch(name)
+
+    def _execute_personality_switch(self, name: str) -> Tuple[str, str]:
+        """Switch to the confirmed personality, announcing it before the (slow) voice load.
+
+        Args:
+            name: Installed personality name.
+
+        Returns:
+            Tuple of (response_text, matched_intent). On success the text is the new persona's greeting,
+            spoken in the new voice.
+        """
+        label = self._personality_label(name)
+        self.speak(self._announcement("personality_switching_template").format(name=label), blocking=True, cooldown_sec=0.2)
+        try:
+            profile = self.switch_personality(name)
+        except Exception as exc:  # any load failure (missing profile or voice, out of memory) leaves the current persona
+            print(f"Personality switch to '{name}' failed: {exc}")
+            return self._announcement("personality_failed_template").format(name=label), "system_personality_failed"
+        greeting = profile.startup_greeting or DEFAULT_GREETING_TEMPLATE.format(name=profile.display_name)
+        return greeting, "system_personality_switch"
+
     def _resolve_dialogue_response(self, user_text: str) -> Tuple[str, str]:
         """Resolve persona reply and matched intent from dialogue engine.
 
@@ -999,6 +1386,7 @@ class AlsaGeistAgent:
         Returns:
             Tuple of (response_text, matched_intent).
         """
+        self._pending_songs = None
         # Check if user is answering a previous verbal password challenge
         if getattr(self, "_pending_privileged_command", None):
             pending_cmd, timestamp = self._pending_privileged_command
@@ -1010,6 +1398,12 @@ class AlsaGeistAgent:
             # Either expired or not a password attempt
             self._pending_privileged_command = None
 
+        # A personality switch waiting for the verbal password or a yes or no
+        if getattr(self, "_pending_personality", None):
+            answered = self._continue_personality_request(user_text)
+            if answered is not None:
+                return answered
+
         # System voice commands (shutdown, mode toggle, mode query) take priority over normal dialogue
         pwd = getattr(self, "voice_command_password", None)
         cmd, raw_cmd = voice_commands.match_voice_command_detailed(user_text, password=pwd)
@@ -1017,6 +1411,14 @@ class AlsaGeistAgent:
             if cmd == voice_commands.COMMAND_ACCESS_DENIED and raw_cmd:
                 self._pending_privileged_command = (raw_cmd, time.time())
             return self._execute_voice_command(cmd)
+
+        switch = voice_commands.match_personality_request(user_text, list_personalities, password=pwd)
+        if switch is not None:
+            return self._begin_personality_request(switch)
+
+        song_request = song_library.match_song_request(user_text, self.playable_songs)
+        if song_request is not None:
+            return self._begin_song_request(song_request)
 
         # Check for live dynamic info (time and weather) first so any profile or engine
         # can answer questions using live data and the persona's dynamic response templates.
@@ -1220,6 +1622,11 @@ class AlsaGeistAgent:
         except Exception as exc:  # audio device errors (unplugged, underrun) must not end the service
             print(f"Playback Error: {exc}")
             self._error_pause()
+            return
+
+        songs, self._pending_songs = self._pending_songs, None
+        if songs:
+            self.start_songs(songs)
 
     def _check_audio_cache_status(self) -> Tuple[int, int]:
         """Check how many phrases in the active dialogue profile are pre-warmed in disk cache.
