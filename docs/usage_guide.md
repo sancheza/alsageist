@@ -11,7 +11,7 @@ AlsaGeist is a real-time conversational display engine designed for interactive 
 | Feature | Description |
 | :--- | :--- |
 | **Hands-Free Conversational Loop** | Real-time Voice Activity Detection (VAD) samples microphone audio in RAM and detects speech boundaries without requiring push-to-talk. |
-| **Instant Offline Banter** | Over 150 deterministic intents respond in under 5 milliseconds with zero internet connection. |
+| **Instant Offline Banter** | Over 150 deterministic intents are matched locally in under 5 milliseconds with zero internet connection. |
 | **Local Neural TTS** | High-fidelity character speech synthesized locally via Piper ONNX neural voices. |
 | **Hybrid Cloud Fallback** | Optional streaming cloud STT (Groq Whisper Large v3 or Google Gemini) and dynamic LLM fallback for open-ended conversation. |
 | **Physical Controls** | Arcade push-button supports software volume cycling, hold-to-mute, and 10-second safe host poweroff. |
@@ -569,7 +569,7 @@ AlsaGeist adapts automatically based on network connectivity and API keys config
 
 In Pure Offline Mode, AlsaGeist operates with **zero internet connection**:
 * Spoken phrases are matched against deterministic regex rules in `data/personalities/grimjaw.json`.
-* Voice responses are loaded instantly (<1 ms) from pre-warmed audio cache files in `models/cache/`.
+* Voice responses load from pre-warmed audio cache files in `models/cache/` (typically under 100 ms on a Raspberry Pi 3).
 * Any unrecognized phrase triggers one of Grimjaw's snarky canned fallback lines.
 * **Requirements:** No API keys required. Ideal for outdoor installations with weak Wi-Fi.
 
@@ -582,7 +582,7 @@ When internet access and API keys are present, AlsaGeist enables cloud accelerat
 
 ### 5.3 Generative LLM Fallback (`LLM_FALLBACK`)
 
-By default, AlsaGeist uses deterministic regex intent matching against local persona definitions (`data/personalities/<persona>.json`). When a visitor utterance matches an intent, the response is retrieved in under 1 ms from pre-rendered audio cache files. When an utterance does not match any predefined pattern, AlsaGeist defaults to a snarky canned fallback line.
+By default, AlsaGeist uses deterministic regex intent matching against local persona definitions (`data/personalities/<persona>.json`). When a visitor utterance matches an intent, the response is loaded from pre-rendered audio cache files, typically in under 100 ms on a Raspberry Pi 3. When an utterance does not match any predefined pattern, AlsaGeist defaults to a snarky canned fallback line.
 
 Enabling **Generative LLM Fallback** (`LLM_FALLBACK=true` or `./scripts/alsageist_ctl.py fallback on`) escalates unrecognized visitor utterances to a cloud LLM service (`services/llm_service.py` using Groq LLaMA or Google Gemini Flash). The LLM generates a custom, in-character dialogue line strictly constrained by the persona's system prompt (under 2 sentences).
 
@@ -591,7 +591,7 @@ Enabling **Generative LLM Fallback** (`LLM_FALLBACK=true` or `./scripts/alsageis
 | Category | Pros | Cons |
 | :--- | :--- | :--- |
 | **Conversational Breadth** | Answers novel or open-ended visitor questions outside the 150+ fixed regex intents. | Responses are generative rather than manually curated. |
-| **Response Latency** | Keeps interactions conversational when unexpected questions arise. | Adds 500–1,500 ms roundtrip cloud network latency before neural TTS synthesis begins (compared to <1 ms cached deterministic intents). |
+| **Response Latency** | Keeps interactions conversational when unexpected questions arise. | Adds 500–1,500 ms roundtrip cloud network latency before neural TTS synthesis begins (compared to a cached deterministic intent, which adds under 100 ms after speech-to-text). |
 | **Resource Usage** | Runs cloud inference only when local regex patterns fail to match (level 3 escalation). | Consumes external cloud API rate limits and token quotas. |
 | **Network Reliability** | Automatically falls back to local canned responses if offline or if cloud APIs time out. | Requires stable internet connectivity and valid API keys (`GROQ_API_KEY` or `GEMINI_API_KEY`). |
 
@@ -1023,7 +1023,7 @@ Profile 'data/personalities/grimjaw.json' updated successfully.
 
 #### Objective: Pre-render neural voice audio arrays for zero-latency response on Raspberry Pi.
 
-On Raspberry Pi 3 hardware, synthesizing a new phrase on the CPU takes 4–6 seconds. Pre-warming pre-renders audio to disk cache (`models/cache/*.npy`) so playback starts in under 1 millisecond.
+On Raspberry Pi 3 hardware, synthesizing a new phrase on the CPU takes 4–6 seconds. Pre-warming pre-renders audio to disk cache (`models/cache/*.npy`) so playback starts within about 100 milliseconds.
 
 For a personality with songs, the script also renders every song into `models/cache/songs/`.
 

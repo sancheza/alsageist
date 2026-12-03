@@ -302,7 +302,7 @@ Expected output:
 
 ## 6. Pre-Warming Dialogue Audio Cache (0ms Latency)
 
-### Objective: Pre-render all character responses to disk for zero-latency (<1 ms) playback.
+### Objective: Pre-render all character responses to disk for low-latency playback (typically under 100 ms).
 
 On low-power hardware like the Raspberry Pi 3, neural TTS generation requires 4–6 seconds of CPU time per uncached phrase. Running the pre-warming utility synthesizes all dialogue lines in advance and saves them into the mounted `./models/cache/` volume on the host SD card:
 

@@ -4,6 +4,10 @@ Autonomous, voice-driven conversational animatronic display engine powered by of
 
 Designed for cross-platform operation on macOS and on Raspberry Pi hardware with the Google AIY Voice Kit V1.
 
+Grimjaw the Crypt Skeleton demo:
+
+https://github.com/user-attachments/assets/c1b3f218-46c3-4653-acef-4bd26b9f6bf4
+
 Jinglebones the Christmas Skeleton demo:
 
 https://github.com/user-attachments/assets/1a1c05b7-5518-4f60-84b6-3c2700bbdc20
@@ -16,7 +20,7 @@ AlsaGeist runs an autonomous conversational character driven by pluggable person
 
 ### Key Capabilities
 * **Zero Disk I/O:** Audio capture, VAD framing, and speech synthesis operate directly in memory as raw PCM numpy arrays.
-* **Offline Zero-Latency Dialogue:** Over 110 pre-programmed intents, pop-culture quotes, skeleton puns, and boundary rules respond in under 5 milliseconds.
+* **Offline Dialogue:** Over 110 pre-programmed intents, pop-culture quotes, skeleton puns, and boundary rules are matched locally in under 5 milliseconds. On a Raspberry Pi 3, a cached reply typically starts about 2 seconds after the visitor stops speaking; speech-to-text accounts for most of that time.
 * **Local Neural Speech:** Synthesizes gravelly character speech locally via Piper ONNX without cloud TTS APIs or subscription limits.
 * **Startup Wi-Fi Failover:** Automatically scans airwaves and connects to fallback Wi-Fi networks via NetworkManager when the primary network is unavailable, announcing progress out loud.
 * **Cross-Platform:** Runs in terminal emulation mode on macOS or hardware GPIO/ALSA mode on Raspberry Pi.
