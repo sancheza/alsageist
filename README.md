@@ -4,6 +4,10 @@ Autonomous, voice-driven conversational animatronic display engine powered by of
 
 Designed for cross-platform operation on macOS and on Raspberry Pi hardware with the Google AIY Voice Kit V1.
 
+Jinglebones the Christmas Skeleton demo:
+
+https://github.com/user-attachments/assets/1a1c05b7-5518-4f60-84b6-3c2700bbdc20
+
 ---
 
 ## 1. Overview
