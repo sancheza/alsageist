@@ -28,6 +28,13 @@ def test_state_round_trip_and_replacement(tmp_path):
     assert os.listdir(tmp_path / "data") == ["active_personality.json"]
 
 
+def test_state_file_is_readable_by_the_host_user(tmp_path):
+    """The saved name is not secret, so the file is world-readable (not the 0600 a temporary file starts with)."""
+    path = tmp_path / "active_personality.json"
+    personality_state.save(str(path), "jinglebones")
+    assert oct(path.stat().st_mode & 0o777) == "0o644"
+
+
 @pytest.mark.parametrize("content", ["", "not json", "[]", '{"personality": 5}', '{"personality": "../etc/passwd"}', '{}'])
 def test_state_ignores_unusable_files(tmp_path, content):
     """A damaged or hostile state file is treated as no saved choice."""

@@ -996,6 +996,18 @@
     {
       "text": "Surprise me",
       "intent": "random_content"
+    },
+    {
+      "text": "Why are you by the fireplace?",
+      "intent": "why_skeleton"
+    },
+    {
+      "text": "Why are you at the hearth?",
+      "intent": "why_skeleton"
+    },
+    {
+      "text": "Why are you on the porch?",
+      "intent": "why_skeleton"
     }
   ]
 }

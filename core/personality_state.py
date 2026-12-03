@@ -70,6 +70,7 @@ def save(path: str, name: str) -> None:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump({"personality": name}, handle)
             handle.write("\n")
+        os.chmod(temp_path, 0o644)  # the name is not secret; the host user can read and delete it
         os.replace(temp_path, path)
     except OSError:
         if os.path.exists(temp_path):

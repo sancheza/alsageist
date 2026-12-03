@@ -1050,7 +1050,7 @@ Expected output:
 | Personality | Display name | Setting | Voice | Download |
 | :--- | :--- | :--- | :--- | :--- |
 | `grimjaw` | Grimjaw the Crypt Skeleton | Halloween porch guardian; sarcastic | `en_GB-alan-medium` (single speaker) | `python3 scripts/download_model.py --voice alan` |
-| `jinglebones` | Jinglebones the Christmas Skeleton | Christmas porch greeter; jolly and welcoming | `en_GB-vctk-medium`, speaker 104 | `python3 scripts/download_model.py --voice vctk` |
+| `jinglebones` | Jinglebones the Christmas Skeleton | Christmas hearth greeter; jolly and welcoming | `en_GB-vctk-medium`, speaker 104 | `python3 scripts/download_model.py --voice vctk` |
 
 #### Objective: Run Jinglebones.
 
