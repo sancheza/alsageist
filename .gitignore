@@ -41,9 +41,7 @@ logs/*.jsonl
 !logs/.gitkeep
 
 # Large neural model weights & audio cache (download/generate on demand)
-models/piper/*.onnx
-!models/piper/*.onnx.json
-!models/piper/.gitkeep
+models/piper
 models/cache/*.npy
 !models/cache/.gitkeep
 models/vosk*
@@ -54,3 +52,7 @@ models/vosk*
 *.bak
 *.sock
 *.npy
+
+# Private files (never commit internal/sensitive docs or configs)
+private-*
+priv-*

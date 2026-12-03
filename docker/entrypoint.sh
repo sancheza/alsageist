@@ -27,8 +27,9 @@ mkdir -p "${DATA_DIR}/personalities"
 
 # 3. Ensure Grimjaw voice model is available
 GRIMJAW_MODEL="${PIPER_DIR}/en_GB-alan-medium.onnx"
-if [[ ! -f "${GRIMJAW_MODEL}" ]]; then
-    echo "[AlsaGeist Bootstrap] Default Grimjaw voice model not found in ${PIPER_DIR}."
+GRIMJAW_CONFIG="${GRIMJAW_MODEL}.json"
+if [[ ! -f "${GRIMJAW_MODEL}" || ! -f "${GRIMJAW_CONFIG}" ]]; then
+    echo "[AlsaGeist Bootstrap] Default Grimjaw voice model or its config not found in ${PIPER_DIR}."
     echo "[AlsaGeist Bootstrap] Downloading Piper neural model (en_GB-alan-medium)..."
     python3 /app/scripts/download_model.py --voice alan
 fi
