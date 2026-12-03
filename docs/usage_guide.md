@@ -467,7 +467,7 @@ While a song plays, `status` shows `Now Playing:       Silent Night`.
 | `SONG_VOLUME` | `1.0` | Song loudness relative to the volume setting (`0.0` to `1.0`). |
 | `SONG_VOICE_STOP` | `true` | Listen for a spoken stop during songs. |
 
-**Included songs (30)**
+**Included songs (32)**
 
 | Song | Id |
 | :--- | :--- |
@@ -487,6 +487,7 @@ While a song plays, `status` shows `Now Playing:       Silent Night`.
 | Jingle Bells | `jingle_bells` |
 | Jolly Old Saint Nicholas | `jolly_old_saint_nicholas` |
 | Joy to the World | `joy_to_the_world` |
+| March of the Toys | `march_of_the_toys` |
 | O Christmas Tree | `o_christmas_tree` |
 | O Come, All Ye Faithful | `o_come_all_ye_faithful` |
 | O Come, O Come, Emmanuel | `o_come_o_come_emmanuel` |
@@ -498,11 +499,21 @@ While a song plays, `status` shows `Now Playing:       Silent Night`.
 | The Holly and the Ivy | `the_holly_and_the_ivy` |
 | The Twelve Days of Christmas | `the_twelve_days_of_christmas` |
 | The Wassail Song | `the_wassail_song` |
+| Up on the Housetop | `up_on_the_housetop` |
 | We Three Kings | `we_three_kings` |
 | We Wish You a Merry Christmas | `we_wish_you_a_merry_christmas` |
 | What Child Is This | `what_child_is_this` |
 
-All are public-domain melodies. Jingle Bells, Silent Night and We Wish You a Merry Christmas are written out directly. Dance of the Sugar Plum Fairy is the right-hand melody of a public-domain piano score. The other 26 are converted from the LilyPond sources in the public-domain collection *A Collection of Christmas Carols* (github.com/bbloomf/christmas-carols). A song file's `source` field says which.
+All are public-domain melodies. Jingle Bells, Silent Night and We Wish You a Merry Christmas are written out directly. The others come from public-domain scores:
+
+| Songs | Source |
+| :--- | :--- |
+| 26 carols | LilyPond sources of *A Collection of Christmas Carols* (github.com/bbloomf/christmas-carols) |
+| Dance of the Sugar Plum Fairy | Right-hand melody of a public-domain piano score (Artform, jamescarterpiano.com) |
+| March of the Toys | Right-hand opening section of a MuseScore piano score marked Public Domain Mark 1.0, from the PDMX dataset (Long et al.) |
+| Up on the Housetop | The OpenEWLD public-domain lead sheet (github.com/00sapo/OpenEWLD) |
+
+A song file's `source` field says which.
 
 Songs that are still under copyright are not included. They can be added as custom songs (below).
 

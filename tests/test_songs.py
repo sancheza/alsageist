@@ -151,7 +151,7 @@ SHIPPED = sorted(HAND_WRITTEN) + sorted([
     "it_came_upon_the_midnight_clear", "what_child_is_this", "carol_of_the_bells", "we_three_kings",
     "i_saw_three_ships", "ding_dong_merrily_on_high", "coventry_carol", "o_holy_night", "o_come_o_come_emmanuel",
     "in_the_bleak_midwinter", "the_holly_and_the_ivy", "the_wassail_song", "auld_lang_syne",
-    "dance_of_the_sugar_plum_fairy",
+    "dance_of_the_sugar_plum_fairy", "march_of_the_toys", "up_on_the_housetop",
 ])
 
 
@@ -193,6 +193,20 @@ def test_song_titles_and_spoken_names_are_unique():
     assert len(titles) == len(set(titles))
     spoken = [t for s in songs for t in s.spoken_titles]
     assert len(spoken) == len(set(spoken))
+
+
+def test_up_on_the_housetop_is_sixteen_bars_of_four_beats():
+    """The converted lead sheet is the verse and chorus, 16 whole bars."""
+    song = music_box.load_song(os.path.join(SONG_DIR, "up_on_the_housetop.json"))
+    bars = [music_box.part_beats(bar) for bar in song.parts[0].split("|") if bar.strip()]
+    assert bars == [4.0] * 16
+
+
+def test_march_of_the_toys_keeps_both_right_hand_voices():
+    """The march has a held top note over a moving line, so it is written as two voices of equal length."""
+    song = music_box.load_song(os.path.join(SONG_DIR, "march_of_the_toys.json"))
+    assert len(song.parts) == 2
+    assert abs(music_box.part_beats(song.parts[0]) - music_box.part_beats(song.parts[1])) < 6
 
 
 @pytest.mark.parametrize("song_id,meter", sorted(HAND_WRITTEN.items()))
@@ -337,6 +351,8 @@ def test_unrequested_wordings_do_not_start_music(library, text):
     ("play jolly old saint nicholas", "jolly_old_saint_nicholas"), ("play it came upon the midnight clear", "it_came_upon_the_midnight_clear"),
     ("play angels we have heard on high", "angels_we_have_heard_on_high"), ("play o little town of bethlehem", "o_little_town_of_bethlehem"),
     ("play dance of the sugar plum fairy", "dance_of_the_sugar_plum_fairy"), ("play the sugar plum fairy", "dance_of_the_sugar_plum_fairy"),
+    ("play march of the toys", "march_of_the_toys"), ("play up on the housetop", "up_on_the_housetop"),
+    ("play up on the rooftop", "up_on_the_housetop"),
 ])
 def test_every_shipped_song_can_be_asked_for_by_name(library, text, song_id):
     """Each included song is found by its spoken name, including common alternative names."""
