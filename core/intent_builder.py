@@ -137,6 +137,7 @@ class PersonalityProfile:
     voice_settings: Dict[str, float] = field(default_factory=dict)
     time_responses: Dict[str, str] = field(default_factory=dict)
     weather_responses: Dict[str, str] = field(default_factory=dict)
+    prompt_rules: Optional[str] = None
     docstring: Optional[Any] = None
 
     @property
@@ -150,9 +151,10 @@ class PersonalityProfile:
         """Build the LLM system prompt that keeps replies in this persona's character.
 
         Returns:
-            System prompt string naming the persona and the spoken-dialogue rules.
+            System prompt string naming the persona and the spoken-dialogue rules. A profile's
+            own `prompt_rules` replace the shared PROMPT_RULES.
         """
-        return f"You are {self.display_name}. {self.description}\n{PROMPT_RULES}"
+        return f"You are {self.display_name}. {self.description}\n{self.prompt_rules or PROMPT_RULES}"
 
     def announcement(self, key: str, default: Optional[str] = None) -> str:
         """Return a spoken system announcement, falling back to a default.
@@ -195,6 +197,8 @@ class PersonalityProfile:
             data["time_responses"] = self.time_responses
         if self.weather_responses:
             data["weather_responses"] = self.weather_responses
+        if self.prompt_rules:
+            data["prompt_rules"] = self.prompt_rules
         return data
 
     def apply_override(self, override_data: Dict[str, Any]) -> "PersonalityProfile":
@@ -214,7 +218,7 @@ class PersonalityProfile:
         data = self.to_dict()
 
         # 1. Scalar fields
-        for key in ("display_name", "description", "voice", "startup_greeting"):
+        for key in ("display_name", "description", "voice", "startup_greeting", "prompt_rules"):
             if key in override_data and override_data[key] is not None:
                 data[key] = override_data[key]
 
@@ -294,6 +298,7 @@ class PersonalityProfile:
             voice_settings=dict(data.get("voice_settings", {})),
             time_responses=dict(data.get("time_responses", {})),
             weather_responses=dict(data.get("weather_responses", {})),
+            prompt_rules=data.get("prompt_rules"),
             docstring=data.get("_doc") or data.get("__doc__") or data.get("docstring"),
         )
 

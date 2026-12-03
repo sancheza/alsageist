@@ -439,7 +439,12 @@ def main() -> int:
         from services.tts_service import PiperTTSService
 
         v_path, tempo, noise = voice_config.resolve_agent_voice_config(profile=target_profile)
-        tts = PiperTTSService(model_path=v_path, length_scale=tempo, noise_scale=noise)
+        tts = PiperTTSService(
+            model_path=v_path,
+            length_scale=tempo,
+            noise_scale=noise,
+            speaker_id=voice_config.resolve_speaker_id(target_profile),
+        )
         for resp in phrases:
             tts.synthesize(resp)
 

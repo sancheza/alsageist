@@ -414,7 +414,7 @@ def test_personality_switch_reuses_voice_with_same_settings():
     profile = PersonalityProfile.load_from_file(find_personality_file("grimjaw"))
     agent = make_bare_agent(profile=profile, dialogue_engine=PersonaIntentEngine(profile))
     model_path, tempo, noise = agent._tts_settings(profile)
-    agent.tts = MagicMock(model_path=model_path, length_scale=tempo, noise_scale=noise)
+    agent.tts = MagicMock(model_path=model_path, length_scale=tempo, noise_scale=noise, speaker_id=None)
     agent._build_tts = MagicMock()
 
     agent.switch_personality("grimjaw")

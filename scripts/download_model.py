@@ -8,6 +8,7 @@ checked against a pinned SHA-256 digest before it is installed.
 Usage:
     python3 scripts/download_model.py
     python3 scripts/download_model.py --voice alan
+    python3 scripts/download_model.py --voice vctk
     python3 scripts/download_model.py --vosk
     python3 scripts/download_model.py --all
     python3 scripts/download_model.py --models-dir /srv/alsageist/models
@@ -53,6 +54,14 @@ VOICE_URLS = {
         "sha256_onnx": "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f",
         "sha256_json": "efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0",
     },
+    "vctk": {
+        "onnx": f"{_PIPER_BASE}/en_GB/vctk/medium/en_GB-vctk-medium.onnx",
+        "json": f"{_PIPER_BASE}/en_GB/vctk/medium/en_GB-vctk-medium.onnx.json",
+        "target_onnx": "piper/en_GB-vctk-medium.onnx",
+        "target_json": "piper/en_GB-vctk-medium.onnx.json",
+        "sha256_onnx": "4e9fc85ab9009385319fc6bae7f55577f8a2d7ee77fd9159a5500eb6531f41e6",
+        "sha256_json": "7f85e6391ed0f7f46e4abd19345929a16be931a0c9945086f96692dce2087fa8",
+    },
 }
 
 VOSK_CONFIG = {
@@ -83,9 +92,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--voice",
-        choices=["alan", "lessac"],
+        choices=["alan", "lessac", "vctk"],
         default="alan",
-        help="Voice model to download (default: alan).",
+        help="Voice model to download (default: alan). vctk is the multi-speaker voice used by Jinglebones.",
     )
     parser.add_argument(
         "--vosk",

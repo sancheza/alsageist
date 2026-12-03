@@ -30,6 +30,27 @@ def resolve_voice_settings(
     )
 
 
+def resolve_speaker_id(profile: Optional[Any]) -> Optional[int]:
+    """Return the speaker number a persona uses within a multi-speaker Piper voice.
+
+    Args:
+        profile: Personality profile whose voice_settings may hold a 'speaker' entry, or None.
+
+    Returns:
+        The speaker number, or None for a single-speaker voice.
+
+    Raises:
+        ValueError: If the 'speaker' entry is not a whole number of zero or more.
+    """
+    settings = (profile.voice_settings if profile else None) or {}
+    value = settings.get("speaker")
+    if value is None:
+        return None
+    if isinstance(value, bool) or int(value) != value or value < 0:
+        raise ValueError(f"voice_settings 'speaker' must be a whole number of 0 or more, got {value!r}")
+    return int(value)
+
+
 def resolve_piper_model_path(
     model_path: Optional[str] = None,
     voice_name: Optional[str] = None,

@@ -204,6 +204,7 @@ def main() -> int:
         model_path=model_path,
         length_scale=tempo,
         noise_scale=noise,
+        speaker_id=voice_config.resolve_speaker_id(profile),
     )
 
     print(f"Pre-warming {len(unique_phrases)} phrases into '{tts.cache_dir}'...")

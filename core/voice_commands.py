@@ -36,7 +36,7 @@ PRIVILEGED_COMMANDS = {
 # Common polite or wake-word prefixes to strip before command evaluation
 _PREFIX_PATTERN = re.compile(
     r"^(?:(?:hey|okay|ok|hello|hi|please|can\s+you|could\s+you|would\s+you|tell\s+me)\s+)*"
-    r"(?:(?:grimjaw|alsageist|assistant|creature|skeleton)\s+)*"
+    r"(?:(?:grimjaw|jinglebones|alsageist|assistant|creature|skeleton)\s+)*"
     r"(?:(?:please|can\s+you|could\s+you|would\s+you|tell\s+me)\s+)*",
     re.IGNORECASE,
 )

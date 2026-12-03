@@ -890,6 +890,187 @@ Expected output:
 
 ---
 
+### 7.6 Built-In Personalities
+
+| Personality | Display name | Setting | Voice | Download |
+| :--- | :--- | :--- | :--- | :--- |
+| `grimjaw` | Grimjaw the Crypt Skeleton | Halloween porch guardian; sarcastic | `en_GB-alan-medium` (single speaker) | `python3 scripts/download_model.py --voice alan` |
+| `jinglebones` | Jinglebones the Christmas Skeleton | Christmas porch greeter; jolly and welcoming | `en_GB-vctk-medium`, speaker 104 | `python3 scripts/download_model.py --voice vctk` |
+
+#### Objective: Run Jinglebones.
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist` (the directory that holds `docker-compose.yml` for Docker)
+
+1. Set the personality in `.env`:
+
+```ini
+PERSONALITY=jinglebones
+```
+
+2. Install the voice.
+
+   - **Docker:** the container downloads the voice at start when `PERSONALITY=jinglebones` (about 77 MB, SHA-256 verified).
+   - **Bare metal:** run the download once.
+
+```bash
+python3 scripts/download_model.py --voice vctk
+```
+
+Expected output:
+```text
+Downloading https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/en/en_GB/vctk/medium/en_GB-vctk-medium.onnx -> /home/pi/alsageist/models/piper/en_GB-vctk-medium.onnx
+Successfully saved /home/pi/alsageist/models/piper/en_GB-vctk-medium.onnx (SHA-256 verified)
+Downloading https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/en/en_GB/vctk/medium/en_GB-vctk-medium.onnx.json -> /home/pi/alsageist/models/piper/en_GB-vctk-medium.onnx.json
+Successfully saved /home/pi/alsageist/models/piper/en_GB-vctk-medium.onnx.json (SHA-256 verified)
+```
+
+3. Pre-warm the dialogue audio (section 7.5) for the new persona:
+
+```bash
+PERSONALITY=jinglebones ./scripts/prewarm_cache.py --all
+```
+
+> [!NOTE]
+> Hot-swapping to `jinglebones` (section 3.6) requires the voice files to be installed already. The container downloads them only when it starts with `PERSONALITY=jinglebones`.
+
+#### Objective: Add Jinglebones to an installation that already runs Grimjaw.
+
+| Item | Result of the upgrade |
+| :--- | :--- |
+| New image or pulled code | Adds the Jinglebones profile, speaker support, and the `--voice vctk` download. Grimjaw stays active: `PERSONALITY` in `.env` is unchanged. |
+| Jinglebones voice (`en_GB-vctk-medium`, about 77 MB) | Not part of the image. Installed once into `models/piper/` on the host. |
+| `alsageist_ctl.py personality jinglebones` | Takes effect at once. Reverts to the `PERSONALITY` value in `.env` when the container or service restarts. |
+| `PERSONALITY=jinglebones` in `.env` | Permanent. Applies after the container is recreated or the service is restarted. |
+| Grimjaw's profile, overrides, voice, audio cache, and logs | Unchanged. Cached audio is stored per voice and speaker, so the two personalities never share entries. |
+
+**Docker**
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist` (the directory that holds `docker-compose.yml`)
+
+1. Pull the new image and recreate the container (it continues as Grimjaw):
+
+```bash
+docker compose pull
+docker compose up -d --remove-orphans
+```
+
+2. Install the Jinglebones voice once:
+
+```bash
+docker exec alsageist python3 scripts/download_model.py --voice vctk
+```
+
+Expected output:
+```text
+Successfully saved /app/models/piper/en_GB-vctk-medium.onnx (SHA-256 verified)
+Successfully saved /app/models/piper/en_GB-vctk-medium.onnx.json (SHA-256 verified)
+```
+
+3. Switch to Jinglebones:
+
+```bash
+docker exec alsageist python3 scripts/alsageist_ctl.py personality jinglebones
+```
+
+Expected output:
+```text
+✅ Personality switched to 'Jinglebones the Christmas Skeleton'.
+```
+
+4. Make the switch permanent: set `PERSONALITY=jinglebones` in `.env`, then recreate the container:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+5. Pre-render the dialogue audio (section 7.5):
+
+```bash
+docker exec alsageist python3 scripts/prewarm_cache.py --personality jinglebones --all
+```
+
+6. Verify the active personality:
+
+```bash
+docker exec alsageist python3 scripts/alsageist_ctl.py status
+```
+
+Expected output (line shown):
+```text
+  Active Persona:    Jinglebones the Christmas Skeleton (jinglebones)
+```
+
+> [!NOTE]
+> To return to Grimjaw, run the step 3 command with `grimjaw`. For a permanent return, set `PERSONALITY=grimjaw` in `.env` and recreate the container.
+
+**Bare metal**
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+1. Follow the update procedure in the bare-metal guide (pull, update dependencies). Do not restart yet.
+2. Install the Jinglebones voice once:
+
+```bash
+python3 scripts/download_model.py --voice vctk
+```
+
+3. Switch without a restart (reverts at the next restart):
+
+```bash
+./scripts/alsageist_ctl.py personality jinglebones
+```
+
+4. Make the switch permanent: set `PERSONALITY=jinglebones` in `.env`, then restart:
+
+```bash
+sudo systemctl restart alsageist.service
+```
+
+5. Pre-render the dialogue audio:
+
+```bash
+./venv/bin/python3 scripts/prewarm_cache.py --personality jinglebones --all
+```
+
+**Troubleshooting**
+
+| Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| `Failed to switch personality: Piper model not found at .../en_GB-vctk-medium.onnx` | The voice is not installed. Grimjaw keeps running. | Run the voice download (step 2). |
+| `Personality profile not found: 'jinglebones'` | The container still runs the old image, or the checkout is not updated. | `docker compose pull` and recreate, or `git pull origin main`. |
+| The container restarts repeatedly after setting `PERSONALITY=jinglebones` | The voice is missing and the container cannot reach the internet to download it. | Set `PERSONALITY=grimjaw`, recreate the container, then install the voice (step 2) before switching. |
+| `invalid choice: 'vctk'` from `download_model.py` | The script is from before the upgrade. | Update the image (Docker) or run `git pull origin main` (bare metal). |
+
+#### Objective: Choose a speaker in a multi-speaker voice.
+
+A voice model with several speakers (such as `en_GB-vctk-medium`) takes a speaker number in the profile's `voice_settings`:
+
+```json
+"voice": "en_GB-vctk-medium",
+"voice_settings": {"tempo": 1.15, "noise": 0.85, "speaker": 104}
+```
+
+| Field | Meaning |
+| :--- | :--- |
+| `speaker` | Speaker number within the voice model. Omit it for a single-speaker voice. |
+| `prompt_rules` | Optional text that replaces the shared spoken-dialogue rules in the LLM system prompt. |
+
+The speaker numbers are listed under `speaker_id_map` in `~/alsageist/models/piper/en_GB-vctk-medium.onnx.json` on the Raspberry Pi.
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+To change the speaker for Jinglebones, create `data/personalities/jinglebones.override.json` (section 7.2). The base profile is part of the image or the checkout and is not edited.
+
+```json
+{
+  "voice_settings": {"speaker": 12}
+}
+```
+
+Restart the container or the service to apply the change. Docker: `docker compose restart`. Bare metal: `sudo systemctl restart alsageist.service`.
+
+---
+
 ## 8. Standalone Utilities
 
 ### 8.1 Direct Speech Testing (`scripts/say.py`)

@@ -8,7 +8,7 @@ Designed for cross-platform operation on macOS and on Raspberry Pi hardware with
 
 ## 1. Overview
 
-AlsaGeist runs an autonomous conversational character driven by pluggable personality profiles (defaulting to Grimjaw the Crypt Skeleton). The name **AlsaGeist** combines **ALSA** (Advanced Linux Sound Architecture, the kernel-level audio subsystem driving low-latency microphone capture and playback on Linux) and **Geist** (German for *ghost* or *spirit*), characterizing an autonomous vocal spirit inhabiting animatronic display hardware. It captures microphone audio in memory, detects completed speech boundaries via energy-based VAD, matches visitor utterances against an offline intent library, synthesizes character audio locally via Piper neural models in RAM, and drives an illuminated arcade status LED.
+AlsaGeist runs an autonomous conversational character driven by pluggable personality profiles (defaulting to Grimjaw the Crypt Skeleton; Jinglebones the Christmas Skeleton is also included). The name **AlsaGeist** combines **ALSA** (Advanced Linux Sound Architecture, the kernel-level audio subsystem driving low-latency microphone capture and playback on Linux) and **Geist** (German for *ghost* or *spirit*), characterizing an autonomous vocal spirit inhabiting animatronic display hardware. It captures microphone audio in memory, detects completed speech boundaries via energy-based VAD, matches visitor utterances against an offline intent library, synthesizes character audio locally via Piper neural models in RAM, and drives an illuminated arcade status LED.
 
 ### Key Capabilities
 * **Zero Disk I/O:** Audio capture, VAD framing, and speech synthesis operate directly in memory as raw PCM numpy arrays.

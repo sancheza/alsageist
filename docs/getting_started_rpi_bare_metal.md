@@ -303,6 +303,9 @@ Download the default Alan voice model (Piper ONNX) and the Vosk English STT mode
 python3 scripts/download_model.py --all
 ```
 
+> [!NOTE]
+> **Jinglebones (Christmas):** also run `python3 scripts/download_model.py --voice vctk`, then set `PERSONALITY=jinglebones` in `.env`. Details: [Built-In Personalities](usage_guide.md#76-built-in-personalities).
+
 Expected output:
 ```text
 Downloading https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/en/en_GB/alan/medium/en_GB-alan-medium.onnx -> /home/pi/alsageist/models/piper/en_GB-alan-medium.onnx
@@ -557,6 +560,9 @@ Requirement already satisfied: ...
 Installing collected packages: ...
 Successfully installed ...
 ```
+
+> [!NOTE]
+> To move from Grimjaw to Jinglebones during this update, install the Jinglebones voice before step 5. See [Add Jinglebones to an installation that already runs Grimjaw](usage_guide.md#76-built-in-personalities).
 
 4. Pre-warm dialogue audio cache:
 

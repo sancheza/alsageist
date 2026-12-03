@@ -55,6 +55,7 @@ class PiperTTSService:
         max_memory_mb: float = DEFAULT_MEMORY_CACHE_MB,
         max_disk_cache_mb: Optional[float] = None,
         lazy_load: bool = False,
+        speaker_id: Optional[int] = None,
     ) -> None:
         """Initialize the Piper TTS service.
 
@@ -73,6 +74,8 @@ class PiperTTSService:
                 cached instead of at construction. Loading takes tens of seconds on a
                 Raspberry Pi, so short-lived tools use this; a long-running service keeps
                 the default so its first uncached reply is not delayed.
+            speaker_id: Speaker number within a multi-speaker voice model, or None for a
+                single-speaker model.
         """
         self.model_path = voice_config.resolve_piper_model_path(model_path=model_path)
         if sample_rate is None or sample_rate == 22050:
@@ -89,6 +92,7 @@ class PiperTTSService:
         self.sample_rate = sample_rate or 22050
         self.length_scale = length_scale
         self.noise_scale = noise_scale
+        self.speaker_id = speaker_id
         self.pause_duration_sec = pause_duration_sec
 
         if not os.path.exists(self.model_path):
@@ -146,10 +150,10 @@ class PiperTTSService:
             try:
                 import piper
                 self._voice = piper.PiperVoice.load(self.model_path)
-                self._syn_config = piper.SynthesisConfig(
-                    length_scale=self.length_scale,
-                    noise_scale=self.noise_scale,
-                )
+                syn_kwargs = {"length_scale": self.length_scale, "noise_scale": self.noise_scale}
+                if self.speaker_id is not None:
+                    syn_kwargs["speaker_id"] = self.speaker_id
+                self._syn_config = piper.SynthesisConfig(**syn_kwargs)
             except Exception as exc:
                 self._voice = None
                 self._load_error = exc
@@ -210,6 +214,8 @@ class PiperTTSService:
             "--length-scale", str(self.length_scale),
             "--noise-scale", str(self.noise_scale),
         ]
+        if self.speaker_id is not None:
+            cmd += ["--speaker", str(self.speaker_id)]
 
         try:
             process = subprocess.Popen(
@@ -244,7 +250,7 @@ class PiperTTSService:
     def _get_cache_path(self, text: str) -> str:
         """Return the filesystem path for cached audio array.
 
-        The key covers the text, voice model, tempo and noise, so changing any of
+        The key covers the text, voice model, speaker, tempo and noise, so changing any of
         them never serves audio synthesized with the old settings.
 
         Args:
@@ -256,6 +262,8 @@ class PiperTTSService:
         voice = os.path.basename(self.model_path)
         if getattr(self, "_model_size", 0):
             voice = f"{voice}:{self._model_size}"
+        if self.speaker_id is not None:
+            voice = f"{voice}#speaker{self.speaker_id}"
         key = f"{voice}|{self.length_scale}|{self.noise_scale}|{_RULES_FINGERPRINT}|{text}"
         return os.path.join(self.cache_dir, f"{hashlib.sha256(key.encode('utf-8')).hexdigest()}.npy")
 

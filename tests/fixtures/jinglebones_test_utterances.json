@@ -1,0 +1,1001 @@
+{
+  "_doc": "Golden test vectors for Jinglebones intent classification: utterance, expected intent.",
+  "utterances": [
+    {
+      "text": "What time is it?",
+      "intent": "time_and_clock"
+    },
+    {
+      "text": "Do you know what time it is?",
+      "intent": "time_and_clock"
+    },
+    {
+      "text": "What's the weather like?",
+      "intent": "weather_and_temperature"
+    },
+    {
+      "text": "How cold is it?",
+      "intent": "weather_and_temperature"
+    },
+    {
+      "text": "Is it snowing outside?",
+      "intent": "weather_and_temperature"
+    },
+    {
+      "text": "Do you like Mariah Carey?",
+      "intent": "mariah_carey"
+    },
+    {
+      "text": "What about All I Want for Christmas Is You?",
+      "intent": "mariah_carey"
+    },
+    {
+      "text": "What's the twelve days of Christmas?",
+      "intent": "twelve_days"
+    },
+    {
+      "text": "Do you like the partridge in a pear tree song?",
+      "intent": "twelve_days"
+    },
+    {
+      "text": "What's your favorite Christmas movie?",
+      "intent": "favorite_christmas_movie"
+    },
+    {
+      "text": "What is the best Christmas cartoon?",
+      "intent": "favorite_christmas_movie"
+    },
+    {
+      "text": "What's your favorite song?",
+      "intent": "favorite_music"
+    },
+    {
+      "text": "What is your favorite Christmas song?",
+      "intent": "favorite_music"
+    },
+    {
+      "text": "Can you sing a song?",
+      "intent": "carols_and_singing"
+    },
+    {
+      "text": "Sing Jingle Bells!",
+      "intent": "carols_and_singing"
+    },
+    {
+      "text": "Do you know any carols?",
+      "intent": "carols_and_singing"
+    },
+    {
+      "text": "Sing Silent Night",
+      "intent": "carols_and_singing"
+    },
+    {
+      "text": "Do you like the Grinch?",
+      "intent": "grinch"
+    },
+    {
+      "text": "What about Cindy Lou Who?",
+      "intent": "grinch"
+    },
+    {
+      "text": "Do you know Max the dog?",
+      "intent": "grinch"
+    },
+    {
+      "text": "Have you seen Home Alone?",
+      "intent": "home_alone"
+    },
+    {
+      "text": "Do you like Kevin McCallister?",
+      "intent": "home_alone"
+    },
+    {
+      "text": "Have you been on the Polar Express?",
+      "intent": "polar_express"
+    },
+    {
+      "text": "Do you have a golden ticket?",
+      "intent": "polar_express"
+    },
+    {
+      "text": "Do you like Charlie Brown?",
+      "intent": "charlie_brown"
+    },
+    {
+      "text": "What about Snoopy?",
+      "intent": "charlie_brown"
+    },
+    {
+      "text": "Do you know the Nutcracker?",
+      "intent": "nutcracker"
+    },
+    {
+      "text": "Have you seen the Sugar Plum Fairy?",
+      "intent": "nutcracker"
+    },
+    {
+      "text": "Do you like Scrooge?",
+      "intent": "christmas_carol"
+    },
+    {
+      "text": "Do you know Tiny Tim?",
+      "intent": "christmas_carol"
+    },
+    {
+      "text": "Bah humbug!",
+      "intent": "christmas_carol"
+    },
+    {
+      "text": "Have you seen It's a Wonderful Life?",
+      "intent": "wonderful_life"
+    },
+    {
+      "text": "Do you like Buddy the Elf?",
+      "intent": "elf_movie"
+    },
+    {
+      "text": "Smiling's my favorite!",
+      "intent": "elf_movie"
+    },
+    {
+      "text": "Do you have an elf on the shelf?",
+      "intent": "elf_on_the_shelf"
+    },
+    {
+      "text": "Do you like Olaf?",
+      "intent": "frozen_olaf"
+    },
+    {
+      "text": "Do you like Frozen?",
+      "intent": "frozen_olaf"
+    },
+    {
+      "text": "Do you know Elsa?",
+      "intent": "frozen_olaf"
+    },
+    {
+      "text": "Do you know Frosty?",
+      "intent": "frosty"
+    },
+    {
+      "text": "Can we build a snowman?",
+      "intent": "frosty"
+    },
+    {
+      "text": "Is Santa real?",
+      "intent": "santa_real"
+    },
+    {
+      "text": "Do you believe in Santa?",
+      "intent": "santa_real"
+    },
+    {
+      "text": "Where does Santa live?",
+      "intent": "north_pole"
+    },
+    {
+      "text": "Have you been to the North Pole?",
+      "intent": "north_pole"
+    },
+    {
+      "text": "How does Santa fit down the chimney?",
+      "intent": "sleigh_and_chimney"
+    },
+    {
+      "text": "Can I ride in the sleigh?",
+      "intent": "sleigh_and_chimney"
+    },
+    {
+      "text": "Do you know Mrs. Claus?",
+      "intent": "mrs_claus"
+    },
+    {
+      "text": "Is Santa's wife nice?",
+      "intent": "mrs_claus"
+    },
+    {
+      "text": "Am I on the nice list?",
+      "intent": "naughty_or_nice"
+    },
+    {
+      "text": "Am I naughty or nice?",
+      "intent": "naughty_or_nice"
+    },
+    {
+      "text": "Will I get coal?",
+      "intent": "naughty_or_nice"
+    },
+    {
+      "text": "Do you know Rudolph?",
+      "intent": "reindeer_rudolph"
+    },
+    {
+      "text": "What are the reindeer called?",
+      "intent": "reindeer_rudolph"
+    },
+    {
+      "text": "Who is Dasher?",
+      "intent": "reindeer_rudolph"
+    },
+    {
+      "text": "Do you know any elves?",
+      "intent": "elves_and_workshop"
+    },
+    {
+      "text": "What do the elves do?",
+      "intent": "elves_and_workshop"
+    },
+    {
+      "text": "Do you know Santa?",
+      "intent": "santa_claus"
+    },
+    {
+      "text": "Have you met Santa Claus?",
+      "intent": "santa_claus"
+    },
+    {
+      "text": "What does Santa look like?",
+      "intent": "santa_claus"
+    },
+    {
+      "text": "What do you want for Christmas?",
+      "intent": "jinglebones_wish"
+    },
+    {
+      "text": "What's on your Christmas list?",
+      "intent": "jinglebones_wish"
+    },
+    {
+      "text": "I want a bike for Christmas",
+      "intent": "visitor_wish"
+    },
+    {
+      "text": "I asked Santa for a puppy",
+      "intent": "visitor_wish"
+    },
+    {
+      "text": "My wish list is really long",
+      "intent": "visitor_wish"
+    },
+    {
+      "text": "Santa is bringing me a bike",
+      "intent": "visitor_wish"
+    },
+    {
+      "text": "I like Lego",
+      "intent": "toys_and_games_wishes"
+    },
+    {
+      "text": "I love Pokemon",
+      "intent": "toys_and_games_wishes"
+    },
+    {
+      "text": "I play Minecraft",
+      "intent": "toys_and_games_wishes"
+    },
+    {
+      "text": "I love presents!",
+      "intent": "presents_and_gifts"
+    },
+    {
+      "text": "What gifts did you get?",
+      "intent": "presents_and_gifts"
+    },
+    {
+      "text": "I like unwrapping gifts",
+      "intent": "presents_and_gifts"
+    },
+    {
+      "text": "Can I have two?",
+      "intent": "treat_quantity"
+    },
+    {
+      "text": "Can I take more candy?",
+      "intent": "treat_quantity"
+    },
+    {
+      "text": "Can I have another one?",
+      "intent": "treat_quantity"
+    },
+    {
+      "text": "Can I have a candy cane?",
+      "intent": "treat_request"
+    },
+    {
+      "text": "Give me a treat!",
+      "intent": "treat_request"
+    },
+    {
+      "text": "Where is the candy?",
+      "intent": "treat_request"
+    },
+    {
+      "text": "Trick or treat!",
+      "intent": "treat_request"
+    },
+    {
+      "text": "Do you like hot chocolate?",
+      "intent": "hot_cocoa"
+    },
+    {
+      "text": "I love marshmallows",
+      "intent": "hot_cocoa"
+    },
+    {
+      "text": "Do you like hot cocoa?",
+      "intent": "hot_cocoa"
+    },
+    {
+      "text": "Do you like candy canes?",
+      "intent": "candy_canes"
+    },
+    {
+      "text": "What's your favorite peppermint?",
+      "intent": "candy_canes"
+    },
+    {
+      "text": "I love candy",
+      "intent": "candy_canes"
+    },
+    {
+      "text": "Do you like gingerbread?",
+      "intent": "gingerbread"
+    },
+    {
+      "text": "Can I make a gingerbread house?",
+      "intent": "gingerbread"
+    },
+    {
+      "text": "Do you like cookies?",
+      "intent": "cookies_and_milk"
+    },
+    {
+      "text": "Do you leave milk and cookies for Santa?",
+      "intent": "cookies_and_milk"
+    },
+    {
+      "text": "I like baking cookies",
+      "intent": "cookies_and_milk"
+    },
+    {
+      "text": "Do you like fruitcake?",
+      "intent": "christmas_food"
+    },
+    {
+      "text": "What do you eat for Christmas dinner?",
+      "intent": "christmas_food"
+    },
+    {
+      "text": "Do you get hungry?",
+      "intent": "christmas_food"
+    },
+    {
+      "text": "Do you have a Christmas tree?",
+      "intent": "christmas_tree"
+    },
+    {
+      "text": "Can I put the star on the tree?",
+      "intent": "christmas_tree"
+    },
+    {
+      "text": "I love ornaments",
+      "intent": "christmas_tree"
+    },
+    {
+      "text": "Do you hang stockings?",
+      "intent": "stockings"
+    },
+    {
+      "text": "I have a stocking by the fireplace",
+      "intent": "stockings"
+    },
+    {
+      "text": "What is mistletoe?",
+      "intent": "mistletoe_and_holly"
+    },
+    {
+      "text": "Do you have a wreath?",
+      "intent": "mistletoe_and_holly"
+    },
+    {
+      "text": "I like holly",
+      "intent": "mistletoe_and_holly"
+    },
+    {
+      "text": "Do you like tinsel?",
+      "intent": "tinsel_and_lights"
+    },
+    {
+      "text": "I love the Christmas lights",
+      "intent": "tinsel_and_lights"
+    },
+    {
+      "text": "How do you decorate?",
+      "intent": "tinsel_and_lights"
+    },
+    {
+      "text": "I like snow!",
+      "intent": "snow_and_winter"
+    },
+    {
+      "text": "Do you like sledding?",
+      "intent": "snow_and_winter"
+    },
+    {
+      "text": "Can we have a snowball fight?",
+      "intent": "snow_and_winter"
+    },
+    {
+      "text": "I love winter",
+      "intent": "snow_and_winter"
+    },
+    {
+      "text": "How many more days until Christmas?",
+      "intent": "countdown"
+    },
+    {
+      "text": "When is Christmas?",
+      "intent": "countdown"
+    },
+    {
+      "text": "Is Christmas soon?",
+      "intent": "countdown"
+    },
+    {
+      "text": "What do you do on Christmas Eve?",
+      "intent": "christmas_eve_and_morning"
+    },
+    {
+      "text": "I wake up early on Christmas morning",
+      "intent": "christmas_eve_and_morning"
+    },
+    {
+      "text": "Happy New Year!",
+      "intent": "new_year"
+    },
+    {
+      "text": "Do you have a new year resolution?",
+      "intent": "new_year"
+    },
+    {
+      "text": "Happy Hanukkah!",
+      "intent": "other_holidays"
+    },
+    {
+      "text": "We celebrate Kwanzaa",
+      "intent": "other_holidays"
+    },
+    {
+      "text": "I have a dreidel",
+      "intent": "other_holidays"
+    },
+    {
+      "text": "What is Christmas?",
+      "intent": "why_christmas"
+    },
+    {
+      "text": "Why do we celebrate Christmas?",
+      "intent": "why_christmas"
+    },
+    {
+      "text": "What's your favorite part of Christmas?",
+      "intent": "why_christmas"
+    },
+    {
+      "text": "What is your favorite holiday?",
+      "intent": "favorite_holiday"
+    },
+    {
+      "text": "Do you love winter?",
+      "intent": "favorite_holiday"
+    },
+    {
+      "text": "Is there magic?",
+      "intent": "magic_and_wishes"
+    },
+    {
+      "text": "Can I make a wish?",
+      "intent": "magic_and_wishes"
+    },
+    {
+      "text": "Do you believe in miracles?",
+      "intent": "magic_and_wishes"
+    },
+    {
+      "text": "I like sharing",
+      "intent": "kindness_and_giving"
+    },
+    {
+      "text": "I want to help people",
+      "intent": "kindness_and_giving"
+    },
+    {
+      "text": "Giving is fun",
+      "intent": "kindness_and_giving"
+    },
+    {
+      "text": "Ring your bells!",
+      "intent": "jingle_on_request"
+    },
+    {
+      "text": "Can you jingle your bells?",
+      "intent": "jingle_on_request"
+    },
+    {
+      "text": "Shake your bells",
+      "intent": "jingle_on_request"
+    },
+    {
+      "text": "Tell me a fun fact",
+      "intent": "christmas_facts"
+    },
+    {
+      "text": "Teach me something",
+      "intent": "christmas_facts"
+    },
+    {
+      "text": "Did you know anything cool?",
+      "intent": "christmas_facts"
+    },
+    {
+      "text": "Tell me a Christmas quote",
+      "intent": "festive_quote"
+    },
+    {
+      "text": "Give me some wise words",
+      "intent": "festive_quote"
+    },
+    {
+      "text": "Tell me a riddle",
+      "intent": "riddles"
+    },
+    {
+      "text": "Give me a brain teaser",
+      "intent": "riddles"
+    },
+    {
+      "text": "Tell me a joke!",
+      "intent": "jokes_and_humor"
+    },
+    {
+      "text": "Do you know any Christmas jokes?",
+      "intent": "jokes_and_humor"
+    },
+    {
+      "text": "Make me laugh",
+      "intent": "jokes_and_humor"
+    },
+    {
+      "text": "Tell me another joke",
+      "intent": "jokes_and_humor"
+    },
+    {
+      "text": "Tell me a Christmas story",
+      "intent": "christmas_story"
+    },
+    {
+      "text": "Can you tell us a story?",
+      "intent": "christmas_story"
+    },
+    {
+      "text": "Do you know Grimjaw?",
+      "intent": "grimjaw_cousin"
+    },
+    {
+      "text": "Do you like Halloween?",
+      "intent": "grimjaw_cousin"
+    },
+    {
+      "text": "Are you spooky?",
+      "intent": "grimjaw_cousin"
+    },
+    {
+      "text": "Do you have a cousin?",
+      "intent": "grimjaw_cousin"
+    },
+    {
+      "text": "Why are you a skeleton?",
+      "intent": "why_skeleton"
+    },
+    {
+      "text": "Why is there a skeleton at Christmas?",
+      "intent": "why_skeleton"
+    },
+    {
+      "text": "Why do you jingle?",
+      "intent": "outfit_and_bells"
+    },
+    {
+      "text": "I like your hat",
+      "intent": "outfit_and_bells"
+    },
+    {
+      "text": "What are you wearing?",
+      "intent": "outfit_and_bells"
+    },
+    {
+      "text": "Why are you wearing bells?",
+      "intent": "outfit_and_bells"
+    },
+    {
+      "text": "Are you cold?",
+      "intent": "cold_feelings"
+    },
+    {
+      "text": "Don't you get cold?",
+      "intent": "cold_feelings"
+    },
+    {
+      "text": "Where is your coat?",
+      "intent": "cold_feelings"
+    },
+    {
+      "text": "How do you talk?",
+      "intent": "senses_and_voice"
+    },
+    {
+      "text": "Can you hear me?",
+      "intent": "senses_and_voice"
+    },
+    {
+      "text": "Who made you?",
+      "intent": "senses_and_voice"
+    },
+    {
+      "text": "Are you real?",
+      "intent": "alive_or_real"
+    },
+    {
+      "text": "Are you a robot?",
+      "intent": "alive_or_real"
+    },
+    {
+      "text": "Are you alive?",
+      "intent": "alive_or_real"
+    },
+    {
+      "text": "How old are you?",
+      "intent": "age"
+    },
+    {
+      "text": "When is your birthday?",
+      "intent": "age"
+    },
+    {
+      "text": "Do you have a family?",
+      "intent": "family_and_friends"
+    },
+    {
+      "text": "Who are your friends?",
+      "intent": "family_and_friends"
+    },
+    {
+      "text": "Do you have any friends?",
+      "intent": "family_and_friends"
+    },
+    {
+      "text": "Do you like dogs?",
+      "intent": "pets_and_animals"
+    },
+    {
+      "text": "I have a cat",
+      "intent": "pets_and_animals"
+    },
+    {
+      "text": "Do you like penguins?",
+      "intent": "pets_and_animals"
+    },
+    {
+      "text": "What are you doing?",
+      "intent": "what_are_you_doing"
+    },
+    {
+      "text": "What do you do?",
+      "intent": "what_are_you_doing"
+    },
+    {
+      "text": "What is your job?",
+      "intent": "what_are_you_doing"
+    },
+    {
+      "text": "Can you dance?",
+      "intent": "dance_and_moves"
+    },
+    {
+      "text": "Do a backflip!",
+      "intent": "dance_and_moves"
+    },
+    {
+      "text": "Can you spin?",
+      "intent": "dance_and_moves"
+    },
+    {
+      "text": "Can we take a selfie?",
+      "intent": "selfie_and_photos"
+    },
+    {
+      "text": "Can I take a picture?",
+      "intent": "selfie_and_photos"
+    },
+    {
+      "text": "Can I give you a hug?",
+      "intent": "hugs_and_touch"
+    },
+    {
+      "text": "High five!",
+      "intent": "hugs_and_touch"
+    },
+    {
+      "text": "Can I shake your hand?",
+      "intent": "hugs_and_touch"
+    },
+    {
+      "text": "Where do you live?",
+      "intent": "home_and_travel"
+    },
+    {
+      "text": "Where are you from?",
+      "intent": "home_and_travel"
+    },
+    {
+      "text": "Where do you sleep?",
+      "intent": "home_and_travel"
+    },
+    {
+      "text": "I have school tomorrow",
+      "intent": "school_and_break"
+    },
+    {
+      "text": "Do you do homework?",
+      "intent": "school_and_break"
+    },
+    {
+      "text": "I love snow days",
+      "intent": "school_and_break"
+    },
+    {
+      "text": "I'm sleepy",
+      "intent": "bedtime_and_sleep"
+    },
+    {
+      "text": "Good night!",
+      "intent": "bedtime_and_sleep"
+    },
+    {
+      "text": "It's my bedtime",
+      "intent": "bedtime_and_sleep"
+    },
+    {
+      "text": "What can you do?",
+      "intent": "what_can_you_do"
+    },
+    {
+      "text": "What can I ask you?",
+      "intent": "what_can_you_do"
+    },
+    {
+      "text": "Help!",
+      "intent": "what_can_you_do"
+    },
+    {
+      "text": "What is your favorite color?",
+      "intent": "favorite_color"
+    },
+    {
+      "text": "What is your favorite food?",
+      "intent": "favorite_food_and_drink"
+    },
+    {
+      "text": "What's your favorite drink?",
+      "intent": "favorite_food_and_drink"
+    },
+    {
+      "text": "What is your favorite dessert?",
+      "intent": "favorite_food_and_drink"
+    },
+    {
+      "text": "What is your favorite animal?",
+      "intent": "favorite_animal_number"
+    },
+    {
+      "text": "What's your favorite number?",
+      "intent": "favorite_animal_number"
+    },
+    {
+      "text": "What do you do for fun?",
+      "intent": "favorite_animal_number"
+    },
+    {
+      "text": "I'm not scared of you",
+      "intent": "fear_not_afraid"
+    },
+    {
+      "text": "I'm not afraid",
+      "intent": "fear_not_afraid"
+    },
+    {
+      "text": "I'm scared",
+      "intent": "fear_scared"
+    },
+    {
+      "text": "You're creepy",
+      "intent": "fear_scared"
+    },
+    {
+      "text": "Are you scary?",
+      "intent": "fear_scared"
+    },
+    {
+      "text": "You're ugly",
+      "intent": "insults_and_teasing"
+    },
+    {
+      "text": "I hate you",
+      "intent": "insults_and_teasing"
+    },
+    {
+      "text": "You're boring",
+      "intent": "insults_and_teasing"
+    },
+    {
+      "text": "Shut up",
+      "intent": "insults_and_teasing"
+    },
+    {
+      "text": "Can I say a bad word?",
+      "intent": "bad_words"
+    },
+    {
+      "text": "Do you like kids?",
+      "intent": "friendliness"
+    },
+    {
+      "text": "Can we be friends?",
+      "intent": "friendliness"
+    },
+    {
+      "text": "Are you nice?",
+      "intent": "friendliness"
+    },
+    {
+      "text": "Are you happy?",
+      "intent": "happy_and_mood"
+    },
+    {
+      "text": "How do you feel?",
+      "intent": "happy_and_mood"
+    },
+    {
+      "text": "Are you having fun?",
+      "intent": "happy_and_mood"
+    },
+    {
+      "text": "Do you have a heart?",
+      "intent": "bones_and_body"
+    },
+    {
+      "text": "Where is your brain?",
+      "intent": "bones_and_body"
+    },
+    {
+      "text": "Do you have hair?",
+      "intent": "bones_and_body"
+    },
+    {
+      "text": "Can I touch your ribs?",
+      "intent": "bones_and_body"
+    },
+    {
+      "text": "You're awesome!",
+      "intent": "compliments"
+    },
+    {
+      "text": "I love you",
+      "intent": "compliments"
+    },
+    {
+      "text": "You're the best",
+      "intent": "compliments"
+    },
+    {
+      "text": "Cool!",
+      "intent": "compliments"
+    },
+    {
+      "text": "Okay",
+      "intent": "polite_acknowledgment"
+    },
+    {
+      "text": "Sounds fun",
+      "intent": "polite_acknowledgment"
+    },
+    {
+      "text": "Glad to hear that",
+      "intent": "polite_acknowledgment"
+    },
+    {
+      "text": "Thank you",
+      "intent": "goodbye"
+    },
+    {
+      "text": "Goodbye!",
+      "intent": "goodbye"
+    },
+    {
+      "text": "See you later",
+      "intent": "goodbye"
+    },
+    {
+      "text": "Bye bye",
+      "intent": "goodbye"
+    },
+    {
+      "text": "I have to go",
+      "intent": "goodbye"
+    },
+    {
+      "text": "Merry Christmas!",
+      "intent": "merry_christmas"
+    },
+    {
+      "text": "Happy holidays!",
+      "intent": "merry_christmas"
+    },
+    {
+      "text": "Happy Christmas",
+      "intent": "merry_christmas"
+    },
+    {
+      "text": "How are you?",
+      "intent": "how_are_you"
+    },
+    {
+      "text": "How's it going?",
+      "intent": "how_are_you"
+    },
+    {
+      "text": "What's your name?",
+      "intent": "identity"
+    },
+    {
+      "text": "Who are you?",
+      "intent": "identity"
+    },
+    {
+      "text": "What are you called?",
+      "intent": "identity"
+    },
+    {
+      "text": "Hello!",
+      "intent": "greeting"
+    },
+    {
+      "text": "Hi",
+      "intent": "greeting"
+    },
+    {
+      "text": "Hey there",
+      "intent": "greeting"
+    },
+    {
+      "text": "Good morning",
+      "intent": "greeting"
+    },
+    {
+      "text": "Ho ho ho!",
+      "intent": "greeting"
+    },
+    {
+      "text": "Say something",
+      "intent": "random_content"
+    },
+    {
+      "text": "Tell me something",
+      "intent": "random_content"
+    },
+    {
+      "text": "Surprise me",
+      "intent": "random_content"
+    }
+  ]
+}

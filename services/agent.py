@@ -299,6 +299,7 @@ class AlsaGeistAgent:
             model_path=model_path,
             length_scale=tempo,
             noise_scale=noise,
+            speaker_id=voice_config.resolve_speaker_id(profile),
         )
 
     @staticmethod
@@ -575,6 +576,7 @@ class AlsaGeistAgent:
             getattr(current, "model_path", None) == model_path
             and getattr(current, "length_scale", None) == tempo
             and getattr(current, "noise_scale", None) == noise
+            and getattr(current, "speaker_id", None) == voice_config.resolve_speaker_id(profile)
         ):
             return current
 

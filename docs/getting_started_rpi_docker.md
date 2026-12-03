@@ -259,6 +259,9 @@ cp data/personalities/grimjaw.json data/personalities/
 python3 scripts/download_model.py --all
 ```
 
+> [!NOTE]
+> **Jinglebones (Christmas):** set `PERSONALITY=jinglebones` in `.env` (step 3). The container downloads the Jinglebones voice (`en_GB-vctk-medium`, about 77 MB) at start. To use it with `PERSONALITY=grimjaw` unchanged, run `python3 scripts/download_model.py --voice vctk` on the host first. Details: [Built-In Personalities](usage_guide.md#76-built-in-personalities).
+
 3. Create the environment configuration file:
 
 ```bash
@@ -336,7 +339,10 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host.
+All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host. The deployment continues with the personality set in `.env`.
+
+> [!NOTE]
+> To move a Grimjaw deployment to Jinglebones after the update, follow [Add Jinglebones to an installation that already runs Grimjaw](usage_guide.md#76-built-in-personalities).
 
 ---
 

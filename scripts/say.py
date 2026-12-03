@@ -208,7 +208,13 @@ def main() -> int:
         with timer.phase("init audio"):
             audio = AudioIO(volume=vol)
         # The voice model (tens of seconds on a Raspberry Pi) loads only if the phrase is not cached
-        tts = PiperTTSService(model_path=model_path, length_scale=tempo, noise_scale=noise, lazy_load=True)
+        tts = PiperTTSService(
+            model_path=model_path,
+            length_scale=tempo,
+            noise_scale=noise,
+            lazy_load=True,
+            speaker_id=voice_config.resolve_speaker_id(profile),
+        )
 
         print(f"{display_name} speaking (volume={vol}): \"{args.text}\"")
         cached = os.path.isfile(tts.cache_path(args.text))

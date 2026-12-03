@@ -34,6 +34,16 @@ if [[ ! -f "${GRIMJAW_MODEL}" || ! -f "${GRIMJAW_CONFIG}" ]]; then
     python3 /app/scripts/download_model.py --voice alan
 fi
 
+# 3b. Ensure the Jinglebones voice (multi-speaker vctk model) is available when that persona is selected
+if [[ "${PERSONALITY:-}" == "jinglebones" ]]; then
+    JINGLEBONES_MODEL="${PIPER_DIR}/en_GB-vctk-medium.onnx"
+    if [[ ! -f "${JINGLEBONES_MODEL}" || ! -f "${JINGLEBONES_MODEL}.json" ]]; then
+        echo "[AlsaGeist Bootstrap] Jinglebones voice model or its config not found in ${PIPER_DIR}."
+        echo "[AlsaGeist Bootstrap] Downloading Piper neural model (en_GB-vctk-medium)..."
+        python3 /app/scripts/download_model.py --voice vctk
+    fi
+fi
+
 # 4. Ensure offline Vosk STT model is available for offline fallback
 VOSK_DIR="${MODELS_DIR}/vosk-model-small-en-us-0.15"
 if [[ ! -d "${VOSK_DIR}" ]]; then
