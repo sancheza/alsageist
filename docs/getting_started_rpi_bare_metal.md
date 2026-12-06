@@ -14,7 +14,7 @@ Native bare-metal deployment executes AlsaGeist directly on the host operating s
 | **Virtual Environment** | `~/alsageist/venv` | Isolated Python binaries (3.9+; Bookworm ships 3.11) and package dependencies |
 | **Personalities** | `~/alsageist/data/personalities` | Character JSON profiles and dialogue regex patterns |
 | **Neural Voices** | `~/alsageist/models/piper` | Piper ONNX voice models and JSON voice configs |
-| **Audio Cache** | `~/alsageist/models/cache` | Pre-warmed NumPy audio arrays for zero-latency playback |
+| **Audio Cache** | `~/alsageist/models/cache` | Pre-rendered NumPy audio arrays for low-latency playback |
 | **Telemetry** | `~/alsageist/logs` | JSONL turn logs and operational logs |
 
 ---
@@ -24,7 +24,7 @@ Native bare-metal deployment executes AlsaGeist directly on the host operating s
 * Raspberry Pi 3 Model B, 3B+, 4, or 5 running **Raspberry Pi OS Lite (64-bit)** (Debian 12 Bookworm), image `2026-10-06-raspios-bookworm-arm64-lite.img` or newer.
 * Google AIY Voice HAT V1 or compatible USB speakerphone connected to the board.
 * Network access and active SSH session to the Raspberry Pi.
-* A power supply rated for the board (Raspberry Pi 3 Model B: 5 V, 2.5 A). An inadequate supply throttles the CPU and slows every step; see [Under-Voltage and CPU Throttling](usage_guide.md#56-under-voltage-and-cpu-throttling-raspberry-pi).
+* A power supply rated for the board (Raspberry Pi 3 Model B: 5 V, 2.5 A). An inadequate supply throttles the CPU and slows every step; see [Under-Voltage and CPU Throttling](usage_guide.md#57-under-voltage-and-cpu-throttling-raspberry-pi).
 * A microSD card and a workstation to write it from (see section 3). For background on the hardware, see the [AlsaGeist Project & Hardware Overview](overview.md).
 
 > [!IMPORTANT]
@@ -124,24 +124,28 @@ sudo ./scripts/setup_rpi_os.sh --profile aiy
 Expected output:
 ```text
 ======================================================================
- AlsaGeist Raspberry Pi OS Configuration Tool
- Profile: AIY Voice HAT V1
+ AlsaGeist Raspberry Pi OS Configuration Tool v1.0.0
+ Profile: AIY | Target user: pi
+ Target config: /boot/firmware/config.txt
 ======================================================================
 
-[1/5] Applying device tree overlays in /boot/firmware/config.txt...
-  Added: dtparam=audio=off
-  Added: dtparam=i2s=on
-  Added: dtoverlay=googlevoicehat-soundcard
+[1/3] User Group Configuration for user 'pi'...
+  Added user 'pi' to group 'audio'.
+  Added user 'pi' to group 'gpio'.
 
-[2/5] Configuring ALSA routing in /etc/asound.conf...
-  Written full-duplex ALSA dmix/dsnoop configuration.
+[2/3] Kernel & Device Tree Configuration (/boot/firmware/config.txt)...
+  Disabling onboard Broadcom audio (dtparam=audio=on -> off)...
+  Appending Voice HAT overlay to /boot/firmware/config.txt...
+  Voice HAT configuration appended.
 
-[3/5] Configuring user hardware group permissions...
-  Added user to 'audio' group.
-  Added user to 'gpio' group.
+[3/3] ALSA Configuration (/etc/asound.conf)...
+  Writing ALSA full-duplex configuration to /etc/asound.conf...
+  ALSA configuration written successfully.
 
 ======================================================================
- Configuration complete. A reboot is required to load kernel drivers.
+ OS configuration complete!
+ A system reboot is required to load the Google Voice HAT device tree overlay:
+   sudo reboot
 ======================================================================
 ```
 
@@ -251,7 +255,6 @@ sudo apt update && sudo apt install -y \
 Expected output:
 ```text
 Processing triggers for libc-bin...
-0 upgraded, 8 newly installed, 0 to remove.
 ```
 
 ---
@@ -407,8 +410,8 @@ Privileged spoken commands (shutdown, mode switches, fallback toggles) require a
 Expected output:
 ```text
 ======================================================================
- ALSA-GEIST CRYPT SKELETON IS ACTIVE & LISTENING
- Engine: INTENT | Voice: Piper Alan (Local ONNX)
+ ALSA-GEIST [GRIMJAW THE CRYPT SKELETON] IS ACTIVE & LISTENING
+ Engine: INTENT | Voice: en_GB-alan-medium (Local ONNX)
  Interaction Logging: Active -> logs/interactions.jsonl
  Speak into your microphone to start a conversation.
  Press Ctrl+C to stop.
@@ -417,7 +420,11 @@ Expected output:
 🟢 [LED: IDLE (Breathing ~ ~ ~)]
 ```
 
-2. Speak into the microphone. Grimjaw detects speech, processes the intent, synthesizes the voice, and illuminates the LED. Speak a full sentence near the microphone and pause; he answers when he hears you stop. Here are a few things to try:
+2. Speak into the microphone. The character detects speech, processes the intent, synthesizes the voice, and illuminates the LED. Speak a full sentence near the microphone and pause; he answers when he hears you stop. Here are a few things to try with Jinglebones (`PERSONALITY=jinglebones`):
+
+   * **Jinglebones:** *"What do you want for Christmas?"*, *"Can I have some candy?"*, *"Tell me a Christmas joke."*, *"Play a Christmas song."* (say *"stop"* to end the music)
+
+   With Grimjaw (the default):
 
    * **Get to know him:** *"What's your name?"*, *"Are you dead?"*, *"How old are you?"*, *"Where do you keep your brain?"*
    * **Candy:** *"Can I have some candy?"*, *"What is your favorite candy?"*
@@ -442,9 +449,9 @@ Expected output:
 
 ## 11. Pre-Warming Dialogue Audio Cache
 
-### Objective: Pre-render all character responses to disk for zero-latency (<200 ms) playback.
+### Objective: Pre-render all character responses to disk for low-latency playback (typically under 100 ms).
 
-On the Raspberry Pi 3, neural TTS generation takes 4–6 seconds per uncached phrase. Pre-warming renders all dialogue responses in advance and stores them in `models/cache/`. It takes about 50 minutes on a Raspberry Pi 3. **This step is optional: you can skip it and run it later.** AlsaGeist works without it, but responses that aren't cached yet pause for 4–6 seconds while they are synthesized.
+On the Raspberry Pi 3, neural TTS generation takes 4–6 seconds per uncached phrase. Pre-warming renders all dialogue responses in advance and stores them in `models/cache/`. It takes 30 to 50 minutes on a Raspberry Pi 3. It renders the personality set in `.env` (add `--personality <name>` for another one); for Jinglebones it also renders all 32 songs into `models/cache/songs/`. **This step is optional: you can skip it and run it later.** AlsaGeist works without it, but responses that aren't cached yet pause for 4–6 seconds while they are synthesized.
 
 ```bash
 ./scripts/prewarm_cache.py --all
@@ -456,10 +463,7 @@ Check the number of compiled audio cache files:
 ls -1 models/cache/*.npy | wc -l
 ```
 
-Expected output:
-```text
-401
-```
+Expected output: a number of about 350 to 400 for one personality.
 
 ---
 
@@ -572,10 +576,15 @@ Successfully installed ...
 
 Expected output:
 ```text
-======================================================================
- Pre-Warming Dialogue Audio Cache
-======================================================================
-Pre-warming complete: 168 files cached.
+============================================================
+Pre-warming Complete!
+  Personality:         Grimjaw the Crypt Skeleton
+  Total checked:       25
+  Already cached:      0
+  Newly synthesized:   25
+  Elapsed time:        72.96s
+  Cache directory:     /home/pi/alsageist/models/cache
+============================================================
 ```
 
 5. Restart the background service:
@@ -595,13 +604,13 @@ Expected output:
 ================================================================
  AlsaGeist Runtime Status
 ================================================================
-  Display State:     RUNNING
+  Display State:     ACTIVE (Listening)
   Active Persona:    Grimjaw the Crypt Skeleton (grimjaw)
   Voice Model:       en_GB-alan-medium (Local ONNX)
   Audio Output Vol:  50% (0.5)
   Microphone State:  UNMUTED (Capturing)
-  Network Mode:      ONLINE (auto) (Cloud STT / LLM: Disabled)
-  Dialogue Engine:   INTENT
+  Network Mode:      ONLINE (auto) (Cloud Speech Recognition: Active)
+  Dialogue Engine:   INTENT (LLM Fallback: Disabled)
   Hardware LED:      IDLE
   Process PID:       1234 (Uptime: 0m 5s)
 ================================================================
@@ -654,7 +663,7 @@ frequency(48)=600000000
 throttled=0x50005
 ```
 
-A clock of `1200000000` and a value of `0x0` mean the supply is not the cause. Otherwise see [Under-Voltage and CPU Throttling](usage_guide.md#56-under-voltage-and-cpu-throttling-raspberry-pi).
+A clock of `1200000000` and a value of `0x0` mean the supply is not the cause. Otherwise see [Under-Voltage and CPU Throttling](usage_guide.md#57-under-voltage-and-cpu-throttling-raspberry-pi).
 
 ### Problem: `alsamixer: This sound device does not have any controls`
 This is expected behavior for the Google AIY Voice HAT V1 because it uses a fixed-gain I2S codec. Test speaker output directly:

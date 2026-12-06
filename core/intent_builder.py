@@ -129,6 +129,10 @@ class CustomIntent:
         )
 
 
+# Keys an override file uses to say how an intent is merged; they are not part of the intent itself
+_OVERRIDE_CONTROL_KEYS = frozenset({"append", "append_responses", "append_patterns", "prepend"})
+
+
 @dataclass
 class PersonalityProfile:
     """Represents a complete character personality with voice and intent rules."""
@@ -219,7 +223,9 @@ class PersonalityProfile:
         """Apply a sparse override dictionary onto this personality profile.
 
         Intents in the override dictionary are matched by name. Existing intents have
-        their responses and/or patterns updated; unknown intents are appended.
+        their responses and/or patterns updated; unknown intents are appended. An intent with
+        `"prepend": true` is placed before the base intents, so it is matched first; intents
+        marked this way keep the order they have in the override file.
         Dictionaries (announcements, voice settings, time responses) are shallow-merged.
         Scalars and list attributes are overwritten when present in the override.
 
@@ -256,11 +262,14 @@ class PersonalityProfile:
             base_intents = [dict(i) if isinstance(i, dict) else asdict(i) for i in data.get("intents", [])]
             name_to_idx = {i.get("name"): idx for idx, i in enumerate(base_intents) if i.get("name")}
 
+            front: List[str] = []  # names of intents to place first, in override-file order
             for raw_intent in override_data["intents"]:
                 intent_override = dict(raw_intent) if isinstance(raw_intent, dict) else asdict(raw_intent)
                 name = intent_override.get("name")
                 if not name:
                     continue
+                if intent_override.get("prepend", False):
+                    front.append(name)
 
                 if name in name_to_idx:
                     idx = name_to_idx[name]
@@ -281,9 +290,14 @@ class PersonalityProfile:
                         target["metadata"] = meta
                     base_intents[idx] = target
                 else:
-                    base_intents.append(intent_override)
+                    new_intent = {k: v for k, v in intent_override.items() if k not in _OVERRIDE_CONTROL_KEYS}
+                    base_intents.append(new_intent)
                     name_to_idx[name] = len(base_intents) - 1
 
+            if front:
+                first = [i for n in front for i in base_intents if i.get("name") == n]
+                rest = [i for i in base_intents if i.get("name") not in front]
+                base_intents = first + rest
             data["intents"] = base_intents
 
         return PersonalityProfile.from_dict(data)
@@ -478,6 +492,19 @@ def personality_search_dirs() -> List[str]:
     ]
 
 
+def writable_personality_dir() -> str:
+    """Return the directory that holds the user's own profiles and override files.
+
+    It is `data/personalities` under the install root. In Docker that is the mounted `data` volume,
+    so files written there survive a new image.
+
+    Returns:
+        Absolute directory path (it may not exist yet).
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, "data", "personalities")
+
+
 def list_personalities(search_dirs: Optional[List[str]] = None) -> Dict[str, str]:
     """List the installed personalities.
 
@@ -572,7 +599,7 @@ def find_personality_override_file(
         candidate_dirs.append(os.path.dirname(os.path.abspath(base_path)))
 
     candidate_dirs.extend(search_dirs or [
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "personalities"),
+        writable_personality_dir(),
         os.path.join(os.getcwd(), "data", "personalities"),
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "personalities"),
     ])

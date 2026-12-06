@@ -11,7 +11,7 @@ AlsaGeist is a real-time conversational display engine designed for interactive 
 | Feature | Description |
 | :--- | :--- |
 | **Hands-Free Conversational Loop** | Real-time Voice Activity Detection (VAD) samples microphone audio in RAM and detects speech boundaries without requiring push-to-talk. |
-| **Instant Offline Banter** | Over 150 deterministic intents are matched locally in under 5 milliseconds with zero internet connection. |
+| **Instant Offline Banter** | Grimjaw has over 170 deterministic intents and Jinglebones over 90, matched locally in under 5 milliseconds with zero internet connection. |
 | **Local Neural TTS** | High-fidelity character speech synthesized locally via Piper ONNX neural voices. |
 | **Hybrid Cloud Fallback** | Optional streaming cloud STT (Groq Whisper Large v3 or Google Gemini) and dynamic LLM fallback for open-ended conversation. |
 | **Physical Controls** | Arcade push-button supports software volume cycling, hold-to-mute, and 10-second safe host poweroff. |
@@ -45,8 +45,8 @@ source venv/bin/activate
 Expected output:
 ```text
 ======================================================================
- ALSA-GEIST [GRIMJAW THE SKELETON] IS ACTIVE & LISTENING
- Engine: INTENT | Voice: Alan (Local ONNX)
+ ALSA-GEIST [GRIMJAW THE CRYPT SKELETON] IS ACTIVE & LISTENING
+ Engine: INTENT | Voice: en_GB-alan-medium (Local ONNX)
  Interaction Logging: Active -> logs/interactions.jsonl
  Speak into your microphone to start a conversation.
  Press Ctrl+C to stop.
@@ -142,21 +142,19 @@ python3 scripts/alsageist_ctl.py status
 
 Expected output:
 ```text
-======================================================================
+================================================================
  AlsaGeist Runtime Status
-======================================================================
- State:           ACTIVE
- Personality:     grimjaw (Grimjaw the Skeleton)
- Voice Model:     Alan
- Dialogue Engine: INTENT (Offline regex matcher)
- LLM Fallback:    Disabled (canned fallbacks)
- Network Mode:    OFFLINE
- Volume:          50% (0.5)
- Microphone:      UNMUTED
- LED State:       IDLE
- Uptime:          384s
- Process PID:     1482
-======================================================================
+================================================================
+  Display State:     ACTIVE (Listening)
+  Active Persona:    Grimjaw the Crypt Skeleton (grimjaw)
+  Voice Model:       en_GB-alan-medium (Local ONNX)
+  Audio Output Vol:  50% (0.5)
+  Microphone State:  UNMUTED (Capturing)
+  Network Mode:      OFFLINE (auto) (Cloud Speech Recognition: Inactive)
+  Dialogue Engine:   INTENT (LLM Fallback: Disabled)
+  Hardware LED:      IDLE
+  Process PID:       1482 (Uptime: 6m 24s)
+================================================================
 ```
 
 *Pass `--json` to output raw JSON formatted data for external automation.*
@@ -175,7 +173,7 @@ python3 scripts/alsageist_ctl.py volume
 
 Expected output:
 ```text
-Volume: 50% (0.5)
+Current Output Volume: 50% (0.5)
 ```
 
 2. Set absolute volume (0% to 100%):
@@ -428,7 +426,7 @@ A personality with songs (Jinglebones) plays instrumental songs rendered by a bu
 | Score (note text) | `data/songs/<id>.json` | About 1 KB per song |
 | Rendered audio | `models/cache/songs/` on the Raspberry Pi | About 2.6 MB per minute of music, 16-bit mono |
 
-A song renders the first time it plays (about 2 seconds on a Raspberry Pi 3). Every later play loads the stored audio at once. While one song plays, the next song in a playlist is prepared in the background. `prewarm_cache.py` renders every song ahead of time (section 7.5). The audio cache is not part of git.
+A song renders the first time it plays (a few seconds on a Raspberry Pi 3). Every later play loads the stored audio at once. While one song plays, the next song in a playlist is prepared in the background. `prewarm_cache.py` renders every song ahead of time (section 7.5). The audio cache is not part of git.
 
 #### Objective: Ask for a song, and stop it.
 
@@ -577,7 +575,7 @@ In Pure Offline Mode, AlsaGeist operates with **zero internet connection**:
 
 When internet access and API keys are present, AlsaGeist enables cloud acceleration:
 * **Cloud STT:** Uses Groq Whisper Large v3 (sub-second audio transcription) or Google Gemini Flash STT.
-* **Dynamic LLM Fallback:** When a visitor asks an unfamiliar question not covered by the 150+ offline intents, Grimjaw queries an LLM to generate a witty, in-character response under 2 sentences.
+* **Dynamic LLM Fallback:** When a visitor asks an unfamiliar question not covered by the 170+ offline intents, Grimjaw queries an LLM to generate a witty, in-character response under 2 sentences.
 * **Automatic Resilience:** If every cloud transcription service fails, the local Vosk model answers that question and AlsaGeist probes the network immediately (at most once every 30 seconds). If the network is down it switches to offline mode, announces "NOW IN OFFLINE MODE", and later questions skip the cloud entirely. If only a cloud service is down while the network is up, it stays online and tries the next service. Connectivity is also probed every 15 minutes, which brings it back online and announces "NOW IN ONLINE MODE". A mode set with `alsageist_ctl.py mode online` or `mode offline` is never changed automatically.
 
 ### 5.3 Generative LLM Fallback (`LLM_FALLBACK`)
@@ -590,7 +588,7 @@ Enabling **Generative LLM Fallback** (`LLM_FALLBACK=true` or `./scripts/alsageis
 
 | Category | Pros | Cons |
 | :--- | :--- | :--- |
-| **Conversational Breadth** | Answers novel or open-ended visitor questions outside the 150+ fixed regex intents. | Responses are generative rather than manually curated. |
+| **Conversational Breadth** | Answers novel or open-ended visitor questions outside the fixed regex intents (170+ for Grimjaw). | Responses are generative rather than manually curated. |
 | **Response Latency** | Keeps interactions conversational when unexpected questions arise. | Adds 500–1,500 ms roundtrip cloud network latency before neural TTS synthesis begins (compared to a cached deterministic intent, which adds under 100 ms after speech-to-text). |
 | **Resource Usage** | Runs cloud inference only when local regex patterns fail to match (level 3 escalation). | Consumes external cloud API rate limits and token quotas. |
 | **Network Reliability** | Automatically falls back to local canned responses if offline or if cloud APIs time out. | Requires stable internet connectivity and valid API keys (`GROQ_API_KEY` or `GEMINI_API_KEY`). |
@@ -888,29 +886,30 @@ Adjust via flag:
 
 ### 7.1 Anatomy of a Personality Profile
 
-Personalities live in `data/personalities/<name>.json`. A profile defines character identity, default voice, intent categories, and canned fallbacks:
+Personalities live in `data/personalities/<name>.json`. A profile defines character identity, default voice, intent categories, and canned fallbacks (abridged here):
 
 ```json
 {
   "personality": "grimjaw",
-  "display_name": "Grimjaw the Skeleton",
-  "description": "Sarcastic, dry crypt skeleton guarding the Halloween candy bowl.",
-  "voice": "Alan",
+  "display_name": "Grimjaw the Crypt Skeleton",
+  "description": "Sarcastic ancient crypt skeleton sentinel guarding Halloween candy bowl on the porch.",
+  "voice": "en_GB-alan-medium",
+  "startup_greeting": "I am Grimjaw, sentinel of the crypt. Step forward if ye dare!",
   "intents": [
     {
-      "intent": "candy_take_one",
+      "name": "candy_request",
       "patterns": [
-        "\\b(can i have|take|grab)\\b.*\\b(candy|sweet|treat)\\b"
+        "\\bcan i (have|take) (some|one)\\b",
+        "\\bwhere is the candy\\b"
       ],
       "responses": [
-        "Just one piece, mortal! Greedy hands get turned to bone!",
-        "Take one. If you take two, my skull won't be the only one on this porch."
+        "Go ahead, grab a treat! Just remember: greed attracts porch curses.",
+        "Help yourself to ONE treat before my bony fingers snap shut!"
       ]
     }
   ],
   "fallbacks": [
-    "My ancient skull cannot decipher your mortal tongue.",
-    "Speak clearly, mortal, or step away from the crypt."
+    "Speak up, flesh-bag! I have no ears, just empty holes in my skull!"
   ],
   "low_power_lines": [
     "My power levels are low. I need to frighten more children to recharge."
@@ -918,7 +917,7 @@ Personalities live in `data/personalities/<name>.json`. A profile defines charac
 }
 ```
 
-`fallbacks`, `escalation_lines`, and `low_power_lines` are lists of lines the persona speaks; `low_power_lines` is spoken while the power supply is weak (see section 5.6).
+`fallbacks`, `escalation_lines`, and `low_power_lines` are lists of lines the persona speaks; `low_power_lines` is spoken while the power supply is weak (see section 5.7).
 
 ---
 
@@ -926,13 +925,14 @@ Personalities live in `data/personalities/<name>.json`. A profile defines charac
 
 #### Objective: Customize dialogue lines, greetings, or intents for a built-in personality without modifying the upstream profile.
 
-To customize responses without maintaining a copy of the full 2,200-line personality profile (such as `data/personalities/grimjaw.json`), create a sparse override file named `data/personalities/<name>.override.json`.
+To customize responses without maintaining a copy of the full 2,300-line personality profile (such as `data/personalities/grimjaw.json`), create a sparse override file named `data/personalities/<name>.override.json`.
 
 When AlsaGeist loads a personality, it automatically discovers and layers `<name>.override.json` on top of the base profile:
 * **Custom Intent Responses:** Overrides specified intents by `name`, replacing the default responses.
 * **New Intents:** Appends any newly defined intents to the existing intent rules.
 * **Top-Level Attributes:** Overrides scalar attributes (`startup_greeting`, `voice`, `description`) and merges dictionaries (`system_announcements`, `time_responses`).
-* **Preserves Upstream Updates:** Updating the software or pulling newer Docker images updates all base profile intents, scary stories, and fallbacks while preserving your local overrides.
+* **Priority:** An intent marked `"prepend": true` is matched before the base intents. `add_intent.py` marks the intents it saves this way.
+* **Preserves Upstream Updates:** Updating the software or pulling newer Docker images updates all base profile intents, scary stories, and fallbacks while preserving your local overrides. `add_intent.py` saves to this file (section 7.4).
 
 #### Example: Overriding Grimjaw's Favorite Restaurant & Adding a Porch Greeting
 
@@ -983,9 +983,16 @@ docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 
 Expected output:
 ```text
-Pattern matched intent 'candy_take_one' in profile 'grimjaw':
-Response: "Just one piece, mortal! Greedy hands get turned to bone!"
+✅ MATCH FOUND:
+   Intent Name: 'candy_quantity'
+   Matched Regex: \bcan i (take|have|grab) (two|three|all|the whole bowl|more)\b
+   Current Responses:
+     "Strictly ONE piece! Touch a second and you're swapping places with me on this freezing porch. See how you like sitting out here all night!"
+     "Only ONE piece per trick-or-treater! I may have no eyes, but I count every single wrapper."
+     "One treat only! Greed attracts the wrath of the crypt."
 ```
+
+Add `-p <name>` to check another personality, for example `-p jinglebones`.
 
 ---
 
@@ -997,19 +1004,35 @@ Response: "Just one piece, mortal! Greedy hands get turned to bone!"
 
 ```bash
 ./scripts/add_intent.py \
-  -q "What is your favorite board game?" \
-  -r "Chess! I play with skulls instead of pawns." \
-  --prewarm
+  -q "Do you like pumpkins?" \
+  -r "Pumpkins are fine, but they rot faster than my humor!" \
+  --no-llm --prewarm
 ```
 
 Expected output:
 ```text
-Created intent 'favorite_board_game':
-  Pattern: \b(favorite|play|like)\b.*\b(board\s*game|chess)\b
-  Response: "Chess! I play with skulls instead of pawns."
-  Pre-warmed audio cache: models/cache/4f8b9...npy
-Profile 'data/personalities/grimjaw.json' updated successfully.
+------------------------------------------------------------
+✅ Intent Constructed: 'like_pumpkins'
+------------------------------------------------------------
+Match Patterns:
+  • \bdo\ you\ like\ pumpkins\b
+  • \blike\b.*\bpumpkins\b
+  • \b(favorite|best|like)\b.*\bpumpkins\b
+  • \bwhat('s| is) (your|his) favorite pumpkins\b
+
+Current Responses:
+  "Pumpkins are fine, but they rot faster than my humor!"
+
+Saved to: '/home/pi/alsageist/data/personalities/grimjaw.override.json'
+Total intents in profile 'grimjaw': 178
+Pre-warming audio cache complete.
+------------------------------------------------------------
 ```
+
+`--no-llm` skips LLM-assisted pattern generation. If the question already matches an intent, the tool reports the collision and lists `--append`, `--overwrite` and `--force`. Add `--dry-run` to preview an intent without saving it, and `-p <name>` to choose the personality (the default is `$PERSONALITY` or `grimjaw`).
+
+> [!NOTE]
+> New intents are saved in `data/personalities/<name>.override.json` (section 7.2), not in the base profile. Updates and new Docker images replace the base profile and leave the override file in place. In Docker the file is in the mounted `data` volume. A new intent is matched before the built-in ones. When a question already matches an intent, `--append` adds the response to the override file, and `--overwrite` replaces that intent there. `-p <path>` with a path to a profile file edits that file directly. A name that is not installed creates `data/personalities/<name>.json`.
 
 2. Run the interactive intent builder wizard:
 
@@ -1030,12 +1053,14 @@ For a personality with songs, the script also renders every song into `models/ca
 1. Pre-warm dialogue on bare metal:
 
 ```bash
-# High-frequency dialogue only
+# The first 25 phrases only
 ./scripts/prewarm_cache.py
 
-# All responses across all intents (~401 cached phrases)
+# All responses across all intents (about 350 phrases for Jinglebones, about 400 for Grimjaw)
 ./scripts/prewarm_cache.py --all
 ```
+
+The script renders the personality in `$PERSONALITY` (default `grimjaw`); `-p <name>` chooses another. It takes 30 to 50 minutes for all of a personality's phrases on a Raspberry Pi 3.
 
 2. Pre-warm dialogue inside Docker container:
 
@@ -1049,10 +1074,7 @@ docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 ls -1 models/cache/*.npy | wc -l
 ```
 
-Expected output:
-```text
-401
-```
+Expected output: a number of about 350 to 400 for one personality, more when several personalities are rendered.
 
 ---
 
@@ -1064,6 +1086,9 @@ Expected output:
 | `jinglebones` | Jinglebones the Christmas Skeleton | Christmas hearth greeter; jolly and welcoming | `en_GB-vctk-medium`, speaker 104 | `python3 scripts/download_model.py --voice vctk` |
 
 #### Objective: Run Jinglebones.
+
+> [!NOTE]
+> On a new Docker installation, run `./scripts/setup_docker.sh --personality jinglebones` (see the [Docker guide](getting_started_rpi_docker.md#4-automated-setup)). The steps below apply to bare metal and to switching later.
 
 **Starting Host & Directory:** Raspberry Pi, `~/alsageist` (the directory that holds `docker-compose.yml` for Docker)
 
@@ -1287,7 +1312,7 @@ Expected output when the phrase is new (Raspberry Pi 3):
 | `playback` | Time to play the clip, including its length |
 
 > [!NOTE]
-> Loading the voice took about 35 seconds on a Raspberry Pi 3 whose CPU was throttled to 600 MHz (see section 5.6). Phrases pre-warmed with `scripts/prewarm_cache.py` skip it.
+> Loading the voice took about 35 seconds on a Raspberry Pi 3 whose CPU was throttled to 600 MHz (see section 5.7). Phrases pre-warmed with `scripts/prewarm_cache.py` skip it.
 
 ---
 

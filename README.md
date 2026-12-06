@@ -20,8 +20,10 @@ AlsaGeist runs an autonomous conversational character driven by pluggable person
 
 ### Key Capabilities
 * **Zero Disk I/O:** Audio capture, VAD framing, and speech synthesis operate directly in memory as raw PCM numpy arrays.
-* **Offline Dialogue:** Over 110 pre-programmed intents, pop-culture quotes, skeleton puns, and boundary rules are matched locally in under 5 milliseconds. On a Raspberry Pi 3, a cached reply typically starts about 2 seconds after the visitor stops speaking; speech-to-text accounts for most of that time.
+* **Offline Dialogue:** Grimjaw has over 170 pre-programmed intents and Jinglebones over 90, covering pop-culture quotes, skeleton puns, and boundary rules. Intents are matched locally in under 5 milliseconds. On a Raspberry Pi 3, a cached reply typically starts about 2 seconds after the visitor stops speaking; speech-to-text accounts for most of that time.
 * **Local Neural Speech:** Synthesizes gravelly character speech locally via Piper ONNX without cloud TTS APIs or subscription limits.
+* **Two Personalities:** Grimjaw the Crypt Skeleton (Halloween) and Jinglebones the Christmas Skeleton. Switch by voice command or with `alsageist_ctl.py`; the choice is remembered across restarts and reboots.
+* **Music Box:** Jinglebones plays 32 public-domain songs on request through a built-in music-box synthesizer and stops on a spoken "stop" (see the [usage guide](docs/usage_guide.md#44-playing-songs-on-the-music-box)).
 * **Startup Wi-Fi Failover:** Automatically scans airwaves and connects to fallback Wi-Fi networks via NetworkManager when the primary network is unavailable, announcing progress out loud.
 * **Cross-Platform:** Runs in terminal emulation mode on macOS or hardware GPIO/ALSA mode on Raspberry Pi.
 
@@ -39,7 +41,7 @@ AlsaGeist runs an autonomous conversational character driven by pluggable person
 * Google AIY Voice Kit V1 (2017 Voice HAT with stereo microphone daughterboard, 3-inch speaker, and arcade button)
 * Raspberry Pi OS Lite (64-bit)
 * Python 3.9+ (Raspberry Pi OS Bookworm includes 3.11; the Docker image bundles its own, so the host needs none for Docker)
-* 5V 2.5A+ power supply (an inadequate supply throttles the CPU and slows every response; see [Under-Voltage and CPU Throttling](docs/usage_guide.md#56-under-voltage-and-cpu-throttling-raspberry-pi))
+* 5V 2.5A+ power supply (an inadequate supply throttles the CPU and slows every response; see [Under-Voltage and CPU Throttling](docs/usage_guide.md#57-under-voltage-and-cpu-throttling-raspberry-pi))
 
 > [!IMPORTANT]
 > Check your AIY Voice Kit version. V1 (Raspberry Pi 3, Voice HAT) is supported. V2 (Raspberry Pi Zero, Voice Bonnet) is untested; see [Profile C](docs/overview.md#profile-c-google-aiy-voice-kit-v2-raspberry-pi-zero-untested) for limitations and suggestions.
@@ -63,19 +65,28 @@ sudo apt install -y git
 sudo reboot
 ```
 
-Then, from your home directory, clone the repository and run the setup:
+Then, from your home directory, clone the repository and run the setup. `--personality` chooses the character: `grimjaw` (the default) or `jinglebones`. Without the option, the script asks which one to run.
 
 ```bash
 cd ~
 git clone https://github.com/sancheza/alsageist.git
 cd alsageist
-./scripts/setup_docker.sh
+./scripts/setup_docker.sh --personality jinglebones
 ```
 
-Follow the prompts to configure audio hardware, download Grimjaw's neural voice model, and set optional API keys. When using the Google AIY Voice HAT, reboot to activate the soundcard overlay:
+Follow the prompts to configure audio hardware, download the voice and speech recognition models, and set optional API keys. The container downloads the Jinglebones voice (about 77 MB) the first time it starts.
+
+**Step 3: Reboot.** When using the Google AIY Voice HAT, the reboot activates the soundcard overlay. AlsaGeist then starts automatically. The first start pulls the container image and can take several minutes; follow it with `journalctl -u alsageist -f`.
 
 ```bash
 sudo reboot
+```
+
+**Step 4: Pre-render the audio (optional).** If you did not answer `y` to the pre-warm question during setup, render the dialogue and songs once AlsaGeist is running, so replies start without a synthesis pause. This takes 30 to 50 minutes on a Raspberry Pi 3:
+
+```bash
+cd ~/alsageist
+docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 ```
 
 ---
@@ -123,6 +134,7 @@ Each file is checked against a pinned SHA-256 digest before it is installed; a m
 
 Alternatively, download individual components:
 * `python3 scripts/download_model.py --voice alan`: Downloads Piper neural TTS voice only.
+* `python3 scripts/download_model.py --voice vctk`: Downloads the Jinglebones voice (about 77 MB).
 * `python3 scripts/download_model.py --vosk`: Downloads Vosk offline STT model only.
 
 ---
@@ -146,7 +158,8 @@ nano .env
 | `ALSAGEIST_DIR` | Installation directory path for systemd service installation | Repository path |
 | `VOLUME` | Audio playback volume multiplier (`0.0` to `1.0`) | `0.5` |
 | `MIC_GAIN` | Microphone digital input gain multiplier | `1.5` |
-| `VAD_THRESHOLD` | RMS audio energy threshold for speech detection | `0.0025` |
+| `VAD_THRESHOLD` | RMS audio energy threshold for speech detection | `0.0035` |
+| `VOICE_COMMAND_PASSWORD` | Verbal password for privileged spoken commands (`none` disables the check) | `alsageist` |
 | `SONG_VOLUME` | Song loudness relative to the volume setting (`0.0` to `1.0`) | `1.0` |
 | `SONG_VOICE_STOP` | Listen for a spoken stop (such as "stop playing") while a song plays | `true` |
 
@@ -175,8 +188,8 @@ Run the main application:
 Expected output:
 ```text
 ======================================================================
- ALSA-GEIST CRYPT SKELETON IS ACTIVE & LISTENING
- Engine: INTENT | Voice: Piper Alan (Local ONNX)
+ ALSA-GEIST [GRIMJAW THE CRYPT SKELETON] IS ACTIVE & LISTENING
+ Engine: INTENT | Voice: en_GB-alan-medium (Local ONNX)
  Interaction Logging: Active -> logs/interactions.jsonl
  Speak into your microphone to start a conversation.
  Press Ctrl+C to stop.
@@ -202,26 +215,34 @@ Inspect all runtime flags:
 | Flag | Description | Default |
 | :--- | :--- | :--- |
 | `-v, --version` | Display application version and exit | Current version |
-| `--engine` | Dialogue engine: `intent` (offline) or `llm` (cloud) | `intent` |
+| `--engine` | Dialogue engine: `intent` (offline) or `llm` (cloud) | `$ENGINE` or `intent` |
+| `--personality` | Personality profile name or JSON path | `$PERSONALITY` or `grimjaw` |
 | `--llm-fallback` | Fetch custom LLM response for indeterminate prompts | `$LLM_FALLBACK` or `false` |
 | `--no-llm-fallback` | Disable LLM fallback for indeterminate prompts | True if unset |
-| `--model-path` | Path to the Piper ONNX model file | `models/piper/en_GB-alan-medium.onnx` |
+| `--model-path` | Path to the Piper ONNX model file | `$MODEL_PATH`, or resolved from the personality profile |
 | `--input-device` | Input audio hardware device name or index | System default |
 | `--output-device` | Output audio hardware device name or index | System default |
 | `--volume` | Audio playback volume multiplier (`0.0` to `1.0`) | `0.5` (or `$VOLUME`) |
 | `--mic-gain` | Microphone digital input gain multiplier | `1.5` (or `$MIC_GAIN`) |
-| `--threshold` | RMS audio energy threshold for speech detection | `0.0025` (or `$VAD_THRESHOLD`) |
-| `--min-speech-sec` | Minimum sustained speech duration in seconds | `0.15` |
-| `--silence-timeout` | Trailing silence in seconds before speech boundary | `0.9` |
-| `--tempo` | Piper phoneme length scale (higher = slower speech) | `1.15` |
-| `--noise` | Piper generator noise level for gravel texture | `0.85` |
+| `--threshold` | RMS audio energy threshold for speech detection | `0.0035` (or `$VAD_THRESHOLD`) |
+| `--min-speech-sec` | Minimum sustained speech duration in seconds | `0.15` (or `$MIN_SPEECH_SEC`) |
+| `--silence-timeout` | Trailing silence in seconds before speech boundary | `0.9` (or `$SILENCE_TIMEOUT`) |
+| `--vad-multiplier` | Speech must exceed the ambient noise floor by this factor | `2.2` (or `$VAD_MULTIPLIER`) |
+| `--tempo` | Piper phoneme length scale (higher = slower speech) | From the personality profile, else `1.15` |
+| `--noise` | Piper generator noise level | From the personality profile, else `0.85` |
+| `--led-pin` | GPIO pin of the status LED | `25` (or `$LED_PIN`) |
+| `--button-pin` | GPIO pin of the push button | `23` (or `$BUTTON_PIN`) |
+| `--button-hold-sec` | Hold duration that toggles mute / sleep | `5.0` (or `$BUTTON_HOLD_SEC`) |
+| `--button-shutdown-sec` | Hold duration that powers off the host | `10.0` (or `$BUTTON_SHUTDOWN_SEC`) |
 | `--no-greeting` | Disable spoken startup greeting announcement | False |
+| `--verbose-boot`, `--no-verbose-boot` | Speak (or skip) the detailed diagnostic startup announcement | `$VERBOSE_BOOT_ANNOUNCEMENT` or `true` |
+| `--voice-command-password` | Verbal password for privileged voice commands (`none` disables) | `$VOICE_COMMAND_PASSWORD` or `alsageist` |
 
 ---
 
 ## 9. Conversational Intent Architecture
 
-The offline dialogue engine in `services/intent_service.py` provides deterministic responses across over 150 categories:
+The offline dialogue engine in `services/intent_service.py` provides deterministic responses. Grimjaw has over 170 intents, including:
 * **Candy Protection & Bowl Rules:** Limits visitors to one piece, detects theft inquiries, and warns against greedy hands.
 * **Costume & Character Recognition:** 46 distinct 1-to-1 character rules (KPop Demon Hunters: Rumi, Mira, Zoey, Jinu; Bluey; Mario, Luigi, Peach, Yoshi; Baby Yoda; Eevee; Toy Story; Frozen; Moana; Mickey, Minnie, Cinderella; DC/Marvel heroes; Sonic; Minecraft Steve; SpongeBob; Barbie; TMNT; Harry Potter; PAW Patrol).
 * **Costume Inquiry State Machine:** Once a conversation has started (turn 2+), Grimjaw has a 1-in-3 chance to ask the visitor who they are dressed as.
@@ -229,6 +250,7 @@ The offline dialogue engine in `services/intent_service.py` provides determinist
 * **Poetry & Music:** Edgar Allan Poe's *The Raven*, Robert Browning's *Childe Roland*, Michael Jackson's *Thriller*, *Monster Mash*, *The Time Warp*.
 * **Anatomy & Skeleton Puns:** Banter regarding bones, teeth, absent organs, zero-calorie diets, and cold weather.
 * **Indeterminate Prompt Handling:** When `LLM_FALLBACK=true`, unrecognized phrases trigger custom LLM responses via Groq/Gemini, with automatic fallback to generic canned lines if offline or on timeout.
+* **Jinglebones:** Over 90 intents about Christmas, the hearth, candy canes, cookies, and wishes, plus the music box (see the [usage guide](docs/usage_guide.md#44-playing-songs-on-the-music-box)).
 * **Visitor Prompts Reference:** Run `./scripts/summarize_personality.py -p grimjaw` to dynamically inspect or export the catalog of supported spoken questions and answers for any personality profile.
 
 ---
@@ -274,7 +296,7 @@ pytest tests/
 
 Expected output:
 ```text
-============================= 350 passed in 18.74s =============================
+================== 1228 passed, 1 skipped in 38.00s ==================
 ```
 
 ---

@@ -11,7 +11,7 @@ AlsaGeist runs as an isolated, containerized application with direct hardware ac
 | Component | Container Path | Host External Path | Description |
 | :--- | :--- | :--- | :--- |
 | **Personalities** | `/app/data` | `./data` | Custom character JSON profiles and local regex intents |
-| **Models & Cache** | `/app/models` | `./models` | Piper ONNX voice weights and zero-latency audio `.npy` files |
+| **Models & Cache** | `/app/models` | `./models` | Piper ONNX voice weights and pre-rendered audio `.npy` files |
 | **Telemetry** | `/app/logs` | `./logs` | Turn interaction logs (`interactions.jsonl`, `conversations.log`) |
 | **Configuration** | `/app/.env` | `./.env` | Audio calibration and optional cloud STT/LLM API keys |
 
@@ -25,7 +25,7 @@ AlsaGeist runs as an isolated, containerized application with direct hardware ac
 * Raspberry Pi 3 Model B, 3B+, 4, or 5 running **Raspberry Pi OS Lite (64-bit)** (Debian 12 Bookworm), image `2026-10-06-raspios-bookworm-arm64-lite.img` or newer.
 * Google AIY Voice HAT V1 (or compatible USB soundcard/speakerphone).
 * Network connection for initial image pull and voice model download.
-* A power supply rated for the board (Raspberry Pi 3 Model B: 5 V, 2.5 A). An inadequate supply throttles the CPU and slows every step; see [Under-Voltage and CPU Throttling](usage_guide.md#56-under-voltage-and-cpu-throttling-raspberry-pi).
+* A power supply rated for the board (Raspberry Pi 3 Model B: 5 V, 2.5 A). An inadequate supply throttles the CPU and slows every step; see [Under-Voltage and CPU Throttling](usage_guide.md#57-under-voltage-and-cpu-throttling-raspberry-pi).
 
 > [!IMPORTANT]
 > Check your AIY Voice Kit version. V1 (Raspberry Pi 3, Voice HAT) is supported. V2 (Raspberry Pi Zero, Voice Bonnet) is untested; see [Profile C](overview.md#profile-c-google-aiy-voice-kit-v2-raspberry-pi-zero-untested) for limitations and suggestions.
@@ -106,29 +106,43 @@ cd alsageist
 3. Run the automated Docker deployment script:
 
 ```bash
-./scripts/setup_docker.sh
+./scripts/setup_docker.sh --personality jinglebones
 ```
+
+`--personality` chooses the character: `grimjaw` (the default) or `jinglebones`. Without the option, the script lists the installed personalities and asks which one to run. It writes the choice to `.env` as `PERSONALITY`.
 
 Expected output:
 ```text
 ======================================================================
- AlsaGeist Docker Deployment & Raspbian Onboarding v1.0.0
+ AlsaGeist Docker Deployment & Raspbian Onboarding v1.2.0
  Profile: AIY | Target User: pi
  Install Path: /home/pi/alsageist
 ======================================================================
 
 [1/5] Configuring Host Audio Drivers & System Permissions...
+  (output of scripts/setup_rpi_os.sh)
+
 [2/5] Verifying Docker and Docker Compose...
+  Docker is installed: Docker version 29.1.0, build ...
+  Docker Compose is available: 2.40.0
+  Added user 'pi' to 'docker' group.
+
 [3/5] Setting Up Externalized Directories...
-  Downloading Grimjaw neural voice model (en_GB-alan-medium)...
-  Voice model downloaded successfully.
-  Downloading Vosk offline speech recognition model...
-  Vosk offline STT model installed successfully.
+  Created external directories.
+  Downloading and verifying voice and speech recognition models...
+Downloading https://huggingface.co/.../en_GB-alan-medium.onnx -> /home/pi/alsageist/models/piper/en_GB-alan-medium.onnx
+Successfully saved /home/pi/alsageist/models/piper/en_GB-alan-medium.onnx (SHA-256 verified)
+...
+Successfully installed Vosk model to /home/pi/alsageist/models/vosk-model-small-en-us-0.15
 
 [4/5] Configuring Environment Variables...
   Enter Groq API Key [leave empty for offline STT]: 
   Enter Gemini API Key [leave empty for offline fallback]: 
-  Configured /home/pi/alsageist/.env (mode 600).
+  Configured /home/pi/alsageist/.env (mode 600). Personality: jinglebones
+  Recorded AUDIO_GID=29 in /home/pi/alsageist/.env.
+  Recorded GPIO_GID=997 in /home/pi/alsageist/.env.
+  Recorded GPIO_DEVICE=/dev/gpiochip0 in /home/pi/alsageist/.env.
+  Enabled host shutdown support (docker-compose.shutdown.yml) in /home/pi/alsageist/.env.
 
   Pre-warm audio dialogue cache now (all responses, ~50 min on Pi 3)? (y/N): n
 
@@ -138,13 +152,43 @@ Expected output:
 ======================================================================
  AlsaGeist Setup Completed Successfully!
 
+ External Directories:
+   - Data:   /home/pi/alsageist/data
+   - Models: /home/pi/alsageist/models
+   - Logs:   /home/pi/alsageist/logs
+
  Dialogue Speech Cache:
    - To pre-warm offline dialogue responses with zero playback latency, run:
      docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 
  IMPORTANT: A system reboot is required to activate the AIY Voice HAT overlay:
    sudo reboot
+
+ After reboot, AlsaGeist will start automatically in the background.
+
+ To inspect live conversation logs:
+   docker compose logs -f
 ======================================================================
+```
+
+#### About the personality
+
+| Personality | `--personality` / `PERSONALITY` | Voice | Download |
+| :--- | :--- | :--- | :--- |
+| Grimjaw the Crypt Skeleton | `grimjaw` (default) | `en_GB-alan-medium` | Installed by the setup |
+| Jinglebones the Christmas Skeleton | `jinglebones` | `en_GB-vctk-medium` (about 77 MB) | The container downloads it at its first start |
+
+The first start needs an internet connection to pull the image and download the voice. To change the personality later, switch by voice or command (see [Built-In Personalities](usage_guide.md#76-built-in-personalities)), or run the setup again with a different `--personality`; it keeps the rest of an existing `.env` and changes only `PERSONALITY`.
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+```bash
+grep '^PERSONALITY=' .env
+```
+
+Expected output:
+```text
+PERSONALITY=jinglebones
 ```
 
 #### About the optional API keys
@@ -152,7 +196,7 @@ Expected output:
 During step 4 of the script, you are asked for two API keys. **Both are optional. Press Enter to leave either one blank**, and AlsaGeist runs fully offline. You can add them at any time later.
 
 * **Groq API key** (`GROQ_API_KEY`): turns on cloud **STT** (speech-to-text, the step that converts what a visitor says into text). Groq runs Whisper Large v3, which is faster and more accurate than the offline Vosk model used when this is blank. A Groq key can also power the LLM fallback described below.
-* **Gemini API key** (`GEMINI_API_KEY`): can power the **LLM fallback** (large language model), where Gemini improvises a reply when Grimjaw's built-in responses don't cover what a visitor said. When no key is set, he uses canned fallback lines instead.
+* **Gemini API key** (`GEMINI_API_KEY`): can power the **LLM fallback** (large language model), where Gemini improvises a reply when the character's built-in responses don't cover what a visitor said. When no key is set, the character uses canned fallback lines instead.
 
 If you enter either key, the script also sets `LLM_FALLBACK=true` in `.env`.
 
@@ -176,7 +220,7 @@ When the Pi boots up away from its primary network, AlsaGeist automatically chec
 
 #### About the optional audio cache pre-warm
 
-The script also asks whether to pre-warm the dialogue audio cache, which takes about 50 minutes on a Raspberry Pi 3. **It is safe to answer `n` (the default) and do it later.** Pre-warming removes the 4–6 second synthesis pause on a Raspberry Pi 3 for responses that aren't cached yet; AlsaGeist works without it.
+The script also asks whether to pre-warm the dialogue audio cache, which takes 30 to 50 minutes on a Raspberry Pi 3. **It is safe to answer `n` (the default) and do it later.** An answer of `y` renders the personality chosen with `--personality`. Pre-warming removes the 4–6 second synthesis pause on a Raspberry Pi 3 for responses that aren't cached yet; AlsaGeist works without it. For a personality with songs (Jinglebones), it also renders every song.
 
 To pre-warm later, once AlsaGeist is running (after the reboot, or after `docker compose up -d`), run this on the Pi:
 
@@ -185,7 +229,7 @@ cd ~/alsageist
 docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 ```
 
-See [Pre-Warming Dialogue Audio Cache](#6-pre-warming-dialogue-audio-cache-0ms-latency) for details.
+See [Pre-Warming Dialogue Audio Cache](#6-pre-warming-dialogue-audio-cache-low-latency) for details.
 
 4. If using the Google AIY Voice HAT, reboot the host to activate the kernel soundcard driver overlay:
 
@@ -222,11 +266,22 @@ docker exec alsageist python3 scripts/alsageist_ctl.py status
 docker logs alsageist --tail 30
 ```
 
-The status command prints JSON that includes the active personality (`grimjaw`). The logs list your audio output and capture devices; with the AIY Voice HAT you should see `sndrpigooglevoi`. If you don't, see [Troubleshooting](#10-troubleshooting).
+The status command prints a dashboard. Its `Active Persona` line shows the selected personality, for example `Jinglebones the Christmas Skeleton (jinglebones)`. The logs list your audio output and capture devices; with the AIY Voice HAT you should see `sndrpigooglevoi`. If you don't, see [Troubleshooting](#10-troubleshooting).
+
+#### Try talking to Jinglebones
+
+Once the service is running, speak a full sentence near the microphone and pause. He answers when he hears you stop. Here are a few things to try:
+
+* **Get to know him:** *"What's your name?"*, *"Why are you a skeleton?"*
+* **Wishes and cheer:** *"What do you want for Christmas?"*, *"Merry Christmas!"*
+* **Treats:** *"Can I have some candy?"*, *"What is your favorite candy cane?"*, *"Do you like cookies?"*
+* **Movies and costumes:** *"What's your favorite Christmas movie?"*, *"I'm dressed as Santa."*
+* **Jokes:** *"Tell me a Christmas joke."*
+* **Music box:** *"Play a Christmas song."*, *"Play Jingle Bells."*, *"Play all Christmas songs."* Say *"stop"* to end the music. See [Playing Songs on the Music Box](usage_guide.md#44-playing-songs-on-the-music-box).
 
 #### Try talking to Grimjaw
 
-Once the service is running, speak a full sentence near the microphone and pause. Grimjaw answers when he hears you stop. Here are a few things to try:
+If you run Grimjaw, speak a full sentence near the microphone and pause. He answers when he hears you stop. Here are a few things to try:
 
 * **Get to know him:** *"What's your name?"*, *"Are you dead?"*, *"How old are you?"*, *"Where do you keep your brain?"*
 * **Candy:** *"Can I have some candy?"*, *"What is your favorite candy?"*
@@ -252,10 +307,9 @@ See [Spoken Voice System Commands](usage_guide.md#43-spoken-voice-system-command
 mkdir -p data/personalities models/piper models/cache logs
 ```
 
-2. Download default personality, Piper TTS voice, and Vosk offline speech model:
+2. Download the default Piper TTS voice and the Vosk offline speech model (the personality profiles are part of the image):
 
 ```bash
-cp data/personalities/grimjaw.json data/personalities/
 python3 scripts/download_model.py --all
 ```
 
@@ -290,8 +344,8 @@ docker compose logs -f
 Expected output:
 ```text
 ======================================================================
- ALSA-GEIST CRYPT SKELETON IS ACTIVE & LISTENING
- Engine: INTENT | Voice: Piper Alan (Local ONNX)
+ ALSA-GEIST [GRIMJAW THE CRYPT SKELETON] IS ACTIVE & LISTENING
+ Engine: INTENT | Voice: en_GB-alan-medium (Local ONNX)
  Interaction Logging: Active -> logs/interactions.jsonl
  Speak into your microphone to start a conversation.
  Press Ctrl+C to stop.
@@ -300,7 +354,7 @@ Expected output:
 
 ---
 
-## 6. Pre-Warming Dialogue Audio Cache (0ms Latency)
+## 6. Pre-Warming Dialogue Audio Cache (Low Latency)
 
 ### Objective: Pre-render all character responses to disk for low-latency playback (typically under 100 ms).
 
@@ -310,16 +364,29 @@ On low-power hardware like the Raspberry Pi 3, neural TTS generation requires 4�
 docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 ```
 
+The script renders the personality set in `.env`. To render another one, add `--personality <name>`. For Jinglebones, the run also renders all 32 songs into `models/cache/songs/`. A Raspberry Pi 3 needs 30 to 50 minutes.
+
+Expected output at the end of the run (Jinglebones, new installation):
+```text
+============================================================
+Pre-warming Complete!
+  Personality:         Jinglebones the Christmas Skeleton
+  Total checked:       351
+  Already cached:      0
+  Newly synthesized:   351
+  Songs rendered:      32 of 32 (cached in /app/models/cache/songs)
+  Elapsed time:        ...
+  Cache directory:     /app/services/../models/cache
+============================================================
+```
+
 Check the number of compiled audio cache files on the host:
 
 ```bash
 ls -1 models/cache/*.npy | wc -l
 ```
 
-Expected output:
-```text
-401
-```
+Expected output: a number of about 350 to 400 for one personality.
 
 ---
 
@@ -360,12 +427,19 @@ docker exec alsageist python3 scripts/alsageist_ctl.py status
 
 Expected output:
 ```text
-{
-  "active_personality": "grimjaw",
-  "engine": "intent",
-  "online": false,
-  "uptime_sec": 342.1
-}
+================================================================
+ AlsaGeist Runtime Status
+================================================================
+  Display State:     ACTIVE (Listening)
+  Active Persona:    Jinglebones the Christmas Skeleton (jinglebones)
+  Voice Model:       en_GB-vctk-medium (Local ONNX)
+  Audio Output Vol:  50% (0.5)
+  Microphone State:  UNMUTED (Capturing)
+  Network Mode:      OFFLINE (auto) (Cloud Speech Recognition: Inactive)
+  Dialogue Engine:   INTENT (LLM Fallback: Disabled)
+  Hardware LED:      IDLE
+  Process PID:       1 (Uptime: 5m 42s)
+================================================================
 ```
 
 To initiate an orderly host shutdown from the CLI:
@@ -445,7 +519,7 @@ frequency(48)=600000000
 throttled=0x50005
 ```
 
-A clock of `1200000000` and a value of `0x0` mean the supply is not the cause. Otherwise see [Under-Voltage and CPU Throttling](usage_guide.md#56-under-voltage-and-cpu-throttling-raspberry-pi).
+A clock of `1200000000` and a value of `0x0` mean the supply is not the cause. Otherwise see [Under-Voltage and CPU Throttling](usage_guide.md#57-under-voltage-and-cpu-throttling-raspberry-pi).
 
 ### Problem: Arcade button or LED does not respond.
 

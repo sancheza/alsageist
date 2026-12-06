@@ -6,14 +6,17 @@ Builds on the profile model in core.intent_builder. Used by scripts/add_intent.p
 import json
 import os
 import re
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core import cloud_api, env_utils, intent_samples
 from core.intent_builder import (
     CustomIntent,
     PersonalityProfile,
     find_personality_file,
+    find_personality_override_file,
+    load_personality,
     normalize_query,
+    writable_personality_dir,
 )
 
 INTENT_API_TIMEOUT_SEC = 6.0
@@ -322,6 +325,99 @@ class IntentParser:
         )
 
 
+def custom_intent_target(personality_name_or_path: str) -> str:
+    """Return the file that `create_custom_intent` writes to.
+
+    - A path to an existing profile file: that file.
+    - The name of an installed personality: its `<name>.override.json` (an existing one, or a new
+      one in the user's data directory). The base profile belongs to the install or the image
+      and is not edited, so the intent survives an update.
+    - A name that is not installed: a new profile `<name>.json` in the user's data directory.
+
+    Args:
+        personality_name_or_path: Personality name or profile file path.
+
+    Returns:
+        Absolute file path.
+    """
+    if os.path.isfile(personality_name_or_path):
+        return os.path.abspath(personality_name_or_path)
+    base_path = find_personality_file(personality_name_or_path)
+    personality_id = os.path.splitext(os.path.basename(base_path))[0]
+    if os.path.isfile(base_path):
+        existing = find_personality_override_file(personality_name_or_path, base_path=base_path)
+        return existing or os.path.join(writable_personality_dir(), f"{personality_id}.override.json")
+    return os.path.join(writable_personality_dir(), f"{personality_id}.json")
+
+
+def load_target_profile(personality_name_or_path: str) -> Optional[PersonalityProfile]:
+    """Load the profile an intent will be added to, including its override file.
+
+    Args:
+        personality_name_or_path: Personality name or profile file path.
+
+    Returns:
+        The profile as the running application sees it, or None when it does not exist.
+    """
+    if os.path.isfile(personality_name_or_path):
+        return PersonalityProfile.load_from_file(personality_name_or_path)
+    if not os.path.isfile(find_personality_file(personality_name_or_path)):
+        return None
+    return load_personality(personality_name_or_path)
+
+
+def _write_override_intent(path: str, entry: Dict[str, Any], merge_responses: bool) -> None:
+    """Add or update one intent in an override file, creating the file when needed.
+
+    Args:
+        path: Override file.
+        entry: Intent entry (`name` plus the fields to set).
+        merge_responses: True to add `entry["responses"]` to the responses already stored for the
+            intent (an `append` entry); False to replace the stored entry and place it first.
+
+    Raises:
+        ValueError: If the existing file is not a JSON object.
+    """
+    data: Dict[str, Any] = {}
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Cannot read override file '{path}': {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"Override file '{path}' must hold a JSON object.")
+    intents = [i for i in data.get("intents", []) if isinstance(i, dict)] if isinstance(data.get("intents"), list) else []
+    index = next((n for n, item in enumerate(intents) if item.get("name") == entry["name"]), None)
+    if merge_responses:
+        if index is None:
+            intents.append(entry)
+        else:
+            merged = dict(intents[index])
+            merged["responses"] = list(dict.fromkeys(list(merged.get("responses", [])) + entry["responses"]))
+            if "responses" not in intents[index]:
+                merged["append"] = True
+            intents[index] = merged
+    else:
+        if index is not None:
+            intents.pop(index)
+        intents.insert(0, entry)
+    data["intents"] = intents
+
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp_path = f"{path}.tmp.{os.getpid()}"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
 def create_custom_intent(
     query_or_text: str,
     responses: Optional[List[str]] = None,
@@ -336,12 +432,16 @@ def create_custom_intent(
 ) -> Tuple[CustomIntent, PersonalityProfile]:
     """Universal function to create, parse, and attach a custom intent to a personality.
 
+    The intent is saved to `custom_intent_target(personality_name_or_path)`: the personality's
+    override file when a name is given (so updates to the base profile do not remove it), or the
+    profile file itself when a path is given.
+
     Can be reused across voice assist projects.
 
     Args:
         query_or_text: Sample user query, prompt description, or phrase.
         responses: List of character responses.
-        personality_name_or_path: Target personality profile identifier or path.
+        personality_name_or_path: Target personality name or profile file path.
         name: Optional explicit intent name.
         prewarm: Whether to synthesize response audio into the local cache.
         dry_run: If True, parses intent without saving to disk.
@@ -352,21 +452,23 @@ def create_custom_intent(
             required for `prewarm` to have any effect (core code does not import services).
 
     Returns:
-        Tuple of (CustomIntent, PersonalityProfile).
+        Tuple of (CustomIntent, PersonalityProfile). The profile includes the new intent.
 
     Raises:
         IntentCollisionError: If query conflicts with an existing intent and collision_action is 'raise'.
         IntentShadowError: If the new patterns would capture questions of other intents and
             collision_action is not 'force'.
     """
-    profile_path = find_personality_file(personality_name_or_path)
+    target = custom_intent_target(personality_name_or_path)
+    base_path = find_personality_file(personality_name_or_path)
+    # A name of an installed personality saves to an override file; a file path or a new name saves a whole profile
+    to_override = not os.path.isfile(personality_name_or_path) and os.path.isfile(base_path)
 
-    if os.path.isfile(profile_path):
-        profile = PersonalityProfile.load_from_file(profile_path)
-    else:
+    profile = load_target_profile(personality_name_or_path)
+    if profile is None:
         # Create brand new personality profile
         profile = PersonalityProfile(
-            personality=os.path.splitext(os.path.basename(profile_path))[0],
+            personality=os.path.splitext(os.path.basename(base_path))[0],
             display_name=personality_name_or_path.capitalize(),
             description=f"Custom voice assistant personality for {personality_name_or_path}.",
         )
@@ -383,10 +485,17 @@ def create_custom_intent(
             if collision_action == "raise":
                 raise IntentCollisionError(query_or_text, existing_intent, matched_pat)
             elif collision_action == "append":
+                added = [r.strip() for r in (responses or []) if r and r.strip() and r.strip() not in existing_intent.responses]
                 if responses:
                     profile.append_responses(existing_intent.name, responses)
                 if not dry_run:
-                    profile.save_to_file(profile_path)
+                    if to_override:
+                        if added:
+                            _write_override_intent(
+                                target, {"name": existing_intent.name, "append": True, "responses": added}, merge_responses=True
+                            )
+                    else:
+                        profile.save_to_file(target)
                     _execute_prewarm(responses or [], profile)
                 return existing_intent, profile
             elif collision_action == "overwrite":
@@ -408,7 +517,10 @@ def create_custom_intent(
 
     if not dry_run:
         profile.add_intent(intent, overwrite=True, prepend=True)
-        profile.save_to_file(profile_path)
+        if to_override:
+            _write_override_intent(target, {**intent.to_dict(), "prepend": True}, merge_responses=False)
+        else:
+            profile.save_to_file(target)
         _execute_prewarm(intent.responses, profile)
 
     return intent, profile

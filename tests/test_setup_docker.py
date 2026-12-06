@@ -19,7 +19,7 @@ def test_setup_docker_version():
     """Verify -v / --version prints script version and exits with 0."""
     result = subprocess.run([SCRIPT_PATH, "--version"], capture_output=True, text=True)
     assert result.returncode == 0
-    assert "1.1.0" in result.stdout
+    assert "1.2.0" in result.stdout
 
 
 def test_setup_docker_invalid_profile():
@@ -82,3 +82,63 @@ def test_setup_docker_uses_verified_model_downloader():
         source = handle.read()
     assert "| sh" not in source and "| run_root sh" not in source
     assert "curl -fSL" not in source
+
+
+def test_setup_docker_help_lists_personality_option():
+    result = subprocess.run([SCRIPT_PATH, "--help"], capture_output=True, text=True)
+    assert "--personality <name>" in result.stdout
+    assert "jinglebones" in result.stdout
+
+
+def test_setup_docker_personality_is_written_to_env_in_dry_run():
+    result = subprocess.run(
+        [SCRIPT_PATH, "--dry-run", "--non-interactive", "--personality", "jinglebones"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert "Would generate .env file with PERSONALITY=jinglebones" in result.stdout
+
+
+def test_setup_docker_personality_defaults_to_grimjaw():
+    result = subprocess.run([SCRIPT_PATH, "--dry-run", "--non-interactive"], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert "Would generate .env file with PERSONALITY=grimjaw" in result.stdout
+
+
+@pytest.mark.parametrize("name", ["nosuchperson", "../grimjaw", "Grimjaw", "grimjaw.override"])
+def test_setup_docker_rejects_an_unknown_personality(name):
+    result = subprocess.run(
+        [SCRIPT_PATH, "--dry-run", "--non-interactive", "--personality", name], capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "Unknown personality" in result.stderr
+    assert "grimjaw" in result.stderr and "jinglebones" in result.stderr
+
+
+def test_setup_docker_personality_needs_a_value():
+    result = subprocess.run([SCRIPT_PATH, "--personality"], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "requires a value" in result.stderr
+
+
+def _copy_install(tmp_path):
+    """A throwaway install folder with the scripts and personalities, so the script writes its own .env."""
+    import shutil
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    root = tmp_path / "install"
+    shutil.copytree(os.path.join(repo, "scripts"), root / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "data").mkdir()
+    shutil.copytree(os.path.join(repo, "data", "personalities"), root / "data" / "personalities")
+    return root
+
+
+def test_setup_docker_dry_run_keeps_an_existing_env_but_reports_the_requested_personality(tmp_path):
+    root = _copy_install(tmp_path)
+    (root / ".env").write_text("PERSONALITY=grimjaw\nVOLUME=0.7\n", encoding="utf-8")
+    result = subprocess.run(
+        [str(root / "scripts" / "setup_docker.sh"), "--dry-run", "--non-interactive", "--personality", "jinglebones"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert "Would set PERSONALITY=jinglebones in the existing" in result.stdout
+    assert (root / ".env").read_text(encoding="utf-8") == "PERSONALITY=grimjaw\nVOLUME=0.7\n"  # a dry run changes nothing

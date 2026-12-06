@@ -8,6 +8,7 @@
 #     ./scripts/setup_docker.sh
 #     ./scripts/setup_docker.sh --profile aiy
 #     ./scripts/setup_docker.sh --profile usb
+#     ./scripts/setup_docker.sh --personality jinglebones
 #     ./scripts/setup_docker.sh --non-interactive
 #     ./scripts/setup_docker.sh --dry-run
 #     ./scripts/setup_docker.sh -h | --help
@@ -17,8 +18,9 @@ set -eo pipefail
 
 die() { echo "Error: $*" >&2; exit 1; }
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 PROFILE="aiy"
+PERSONALITY=""
 DRY_RUN=false
 NON_INTERACTIVE=false
 PREWARM=false
@@ -38,6 +40,8 @@ Options:
   -p, --profile <aiy|usb>    Audio hardware profile (default: aiy)
                              - aiy: Google AIY Voice HAT V1 (I2S sound card + GPIO)
                              - usb: USB Audio adapter / speakerphone
+  --personality <name>       Personality to run: a profile in data/personalities, such as
+                             grimjaw (default) or jinglebones. Written to .env as PERSONALITY.
   -u, --user <username>      Target Linux user (default: current user)
   -d, --dir <path>           Installation directory (default: current repo root)
   -w, --prewarm              Pre-warm speech audio cache during setup
@@ -84,6 +88,15 @@ while [[ $# -gt 0 ]]; do
             PROFILE="${1#*=}"
             shift
             ;;
+        --personality)
+            [[ $# -ge 2 ]] || die "$1 requires a value."
+            PERSONALITY="$2"
+            shift 2
+            ;;
+        --personality=*)
+            PERSONALITY="${1#*=}"
+            shift
+            ;;
         -u|--user)
             [[ $# -ge 2 ]] || die "$1 requires a value."
             USER_ARG="$2"
@@ -118,6 +131,24 @@ fi
 TARGET_USER="${USER_ARG:-${SUDO_USER:-$USER}}"
 TARGET_DIR="${DIR_ARG:-$REPO_DIR}"
 PROFILE_UPPER=$(echo "$PROFILE" | tr '[:lower:]' '[:upper:]')
+
+# Personalities installed with AlsaGeist: data/personalities/<name>.json, without override files
+list_personalities() {
+    local file name
+    for file in "${TARGET_DIR}"/data/personalities/*.json; do
+        [[ -e "$file" ]] || continue
+        name="$(basename "$file" .json)"
+        [[ "$name" == *.override ]] && continue
+        echo "$name"
+    done
+}
+
+if [[ -n "$PERSONALITY" ]]; then
+    if [[ ! "$PERSONALITY" =~ ^[a-z0-9_]+$ ]] || [[ ! -f "${TARGET_DIR}/data/personalities/${PERSONALITY}.json" ]]; then
+        echo "Error: Unknown personality '$PERSONALITY'. Available: $(list_personalities | paste -sd ' ' -)" >&2
+        exit 1
+    fi
+fi
 
 echo "======================================================================"
 echo " AlsaGeist Docker Deployment & Raspbian Onboarding v${VERSION}"
@@ -264,6 +295,23 @@ if [[ -f "$ENV_FILE" ]]; then
     fi
 fi
 
+if [[ -z "$PERSONALITY" && "$SKIP_ENV_PROMPT" == false && "$NON_INTERACTIVE" == false ]]; then
+    AVAILABLE_PERSONALITIES="$(list_personalities | paste -sd ' ' -)"
+    echo "  Installed personalities: ${AVAILABLE_PERSONALITIES}"
+    read -r -p "  Personality to run [grimjaw]: " PERSONALITY_CHOICE
+    PERSONALITY_CHOICE="${PERSONALITY_CHOICE:-grimjaw}"
+    if [[ ! "$PERSONALITY_CHOICE" =~ ^[a-z0-9_]+$ ]] || [[ ! -f "${TARGET_DIR}/data/personalities/${PERSONALITY_CHOICE}.json" ]]; then
+        die "Unknown personality '$PERSONALITY_CHOICE'. Available: ${AVAILABLE_PERSONALITIES}"
+    fi
+    PERSONALITY="$PERSONALITY_CHOICE"
+fi
+EXPLICIT_PERSONALITY="$PERSONALITY"
+if [[ -z "$PERSONALITY" && "$SKIP_ENV_PROMPT" == true && -f "$ENV_FILE" ]]; then
+    # A kept .env decides the personality; the pre-warm below must render that one
+    PERSONALITY="$(grep '^PERSONALITY=' "$ENV_FILE" | tail -1 | cut -d= -f2)"
+fi
+PERSONALITY="${PERSONALITY:-grimjaw}"
+
 if [[ "$SKIP_ENV_PROMPT" == false ]]; then
     if [[ "$NON_INTERACTIVE" == true ]]; then
         echo "  Non-interactive mode: Using default offline configuration."
@@ -278,7 +326,7 @@ if [[ "$SKIP_ENV_PROMPT" == false ]]; then
     fi
 
     if [[ "$DRY_RUN" == true ]]; then
-        echo "  [DRY RUN] Would generate .env file with PERSONALITY=grimjaw, VOLUME=0.5, MIC_GAIN=1.5"
+        echo "  [DRY RUN] Would generate .env file with PERSONALITY=${PERSONALITY}, VOLUME=0.5, MIC_GAIN=1.5"
     else
         (
             umask 077
@@ -286,7 +334,7 @@ if [[ "$SKIP_ENV_PROMPT" == false ]]; then
 # ==============================================================================
 # AlsaGeist Runtime Configuration
 # ==============================================================================
-PERSONALITY=grimjaw
+PERSONALITY=${PERSONALITY}
 LLM_FALLBACK=$([[ -n "$GEMINI_KEY" || -n "$GROQ_KEY" ]] && echo "true" || echo "false")
 
 GROQ_API_KEY=${GROQ_KEY}
@@ -298,7 +346,19 @@ VAD_THRESHOLD=0.0035
 EOF
         )
         chmod 600 "$ENV_FILE"
-        echo "  Configured ${ENV_FILE} (mode 600)."
+        echo "  Configured ${ENV_FILE} (mode 600). Personality: ${PERSONALITY}"
+    fi
+elif [[ -n "$EXPLICIT_PERSONALITY" ]]; then
+    # An existing .env is kept, except for the personality the user asked for on the command line
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  [DRY RUN] Would set PERSONALITY=${PERSONALITY} in the existing ${ENV_FILE}"
+    elif grep -q "^PERSONALITY=" "$ENV_FILE"; then
+        sed -i.alsageist.bak "s/^PERSONALITY=.*/PERSONALITY=${PERSONALITY}/" "$ENV_FILE"
+        rm -f "${ENV_FILE}.alsageist.bak"
+        echo "  Set PERSONALITY=${PERSONALITY} in ${ENV_FILE}."
+    else
+        append_line "$ENV_FILE" "PERSONALITY=${PERSONALITY}"
+        echo "  Added PERSONALITY=${PERSONALITY} to ${ENV_FILE}."
     fi
 fi
 
@@ -353,7 +413,7 @@ if [[ "$DO_PREWARM" == true ]]; then
         echo "  [DRY RUN] Would run: docker compose run --rm alsageist python3 scripts/prewarm_cache.py --all (in ${TARGET_DIR})"
     else
         if command -v python3 > /dev/null 2>&1 && python3 -c "import piper" > /dev/null 2>&1; then
-            python3 "${TARGET_DIR}/scripts/prewarm_cache.py" --all || true
+            python3 "${TARGET_DIR}/scripts/prewarm_cache.py" --personality "$PERSONALITY" --all || true
         else
             # Docker deployments do not install piper-tts on the host, so synthesize inside the image
             echo "  Running the pre-warm inside the AlsaGeist container (the first run pulls the image)..."

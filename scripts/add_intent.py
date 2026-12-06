@@ -9,9 +9,11 @@ Purpose:
     pre-warmed neural audio caches.
 
 Target Data Files Modified:
-    1. Personality Profile JSON:
-       data/personalities/<personality>.json (e.g., data/personalities/grimjaw.json)
-       Stores intent identifiers, regex trigger patterns, responses, and fallbacks.
+    1. Personality override file:
+       data/personalities/<personality>.override.json (e.g., data/personalities/grimjaw.override.json)
+       Stores the new intents (identifier, regex trigger patterns, responses). The base profile is
+       not edited, so the intents survive updates and new Docker images. A path to a profile file
+       given with -p is edited directly instead.
     2. Neural TTS Audio Cache:
        models/cache/<hash>.npy
        Pre-synthesizes NumPy audio arrays when --prewarm is enabled to eliminate
@@ -45,11 +47,17 @@ import os
 import sys
 from typing import Optional
 
-from core.intent_authoring import IntentCollisionError, IntentShadowError, create_custom_intent
+from core.intent_authoring import (
+    IntentCollisionError,
+    IntentShadowError,
+    create_custom_intent,
+    custom_intent_target,
+    load_target_profile,
+)
 from core.intent_builder import CustomIntent, PersonalityProfile, find_personality_file
 from core.system_utils import load_env_file
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def parse_args() -> argparse.Namespace:
@@ -72,12 +80,14 @@ PURPOSE & ARCHITECTURE:
   This utility constructs, tests, searches, and attaches custom dialogue intents
   to personality profiles. It synthesizes robust regex trigger patterns (via Gemini
   LLM expansion or deterministic fallback), detects phrase collisions against
-  existing rules, persists intents to external JSON, and pre-warms local TTS caches.
+  existing rules, persists intents to the personality's override file, and pre-warms local TTS caches.
 
 TARGET DATA FILES MODIFIED:
-  1. Personality Profile JSON:
-     data/personalities/<personality>.json  (e.g., data/personalities/grimjaw.json)
-     Persists intent identifiers, regex trigger patterns, and dialogue response pools.
+  1. Personality override file:
+     data/personalities/<personality>.override.json  (e.g., data/personalities/grimjaw.override.json)
+     Persists the new intents: identifier, regex trigger patterns, and dialogue responses.
+     The base profile is not edited, so the intents survive updates and new Docker images.
+     A path to a profile file given with -p is edited directly instead.
   2. Neural TTS Audio Cache:
      models/cache/<hash>.npy
      Pre-synthesizes NumPy audio arrays when --prewarm is enabled so responses
@@ -231,11 +241,10 @@ def load_existing_profile(personality_name: str) -> Optional[PersonalityProfile]
     Returns:
         The profile, or None after printing an error.
     """
-    profile_path = find_personality_file(personality_name)
-    if not os.path.isfile(profile_path):
-        print(f"Error: Personality profile '{personality_name}' not found at {profile_path}.", file=sys.stderr)
-        return None
-    return PersonalityProfile.load_from_file(profile_path)
+    profile = load_target_profile(personality_name)
+    if profile is None:
+        print(f"Error: Personality profile '{personality_name}' not found at {find_personality_file(personality_name)}.", file=sys.stderr)
+    return profile
 
 
 def handle_check(personality_name: str, phrase: str) -> int:
@@ -309,8 +318,7 @@ def run_interactive_wizard(default_personality: str) -> dict:
     p_input = input(f"Target Personality [{default_personality}]: ").strip()
     personality = p_input if p_input else default_personality
 
-    profile_path = find_personality_file(personality)
-    profile = PersonalityProfile.load_from_file(profile_path) if os.path.isfile(profile_path) else None
+    profile = load_target_profile(personality)
 
     query = ""
     while not query:
@@ -462,7 +470,7 @@ def main() -> int:
             prewarm_fn=_cli_prewarm,
         )
 
-        target_path = find_personality_file(personality)
+        target_path = custom_intent_target(personality)
         print("\n" + "-" * 60)
         if collision_action == "append":
             print(f"✅ Appended Response(s) to Existing Intent: '{intent.name}'")
@@ -479,7 +487,7 @@ def main() -> int:
         if dry_run:
             print(f"\n[DRY RUN] Would save to '{target_path}' (no changes made).")
         else:
-            print(f"\nSaved to personality file: '{target_path}'")
+            print(f"\nSaved to: '{target_path}'")
             print(f"Total intents in profile '{profile.personality}': {len(profile.intents)}")
             if prewarm and responses:
                 print("Pre-warming audio cache complete.")

@@ -592,3 +592,130 @@ def test_load_personality_with_override_file(tmp_path):
     assert loaded_raw.startup_greeting == "I am here."
     assert loaded_raw.intents[0].responses == ["Ectoplasm."]
 
+
+
+# ---------------------------------------------------------------------------
+# Custom intents are saved to the personality's override file
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def installed_personality(tmp_path, monkeypatch):
+    """A base profile in a read-only image folder, and a separate writable data folder."""
+    from core import intent_builder
+
+    image_dir = tmp_path / "image" / "personalities"
+    data_dir = tmp_path / "data" / "personalities"
+    image_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+    base = PersonalityProfile(
+        personality="ghost",
+        display_name="Ghost",
+        description="A test ghost",
+        intents=[
+            CustomIntent(name="favorite_movie", patterns=[r"\bfavorite movie\b"], responses=["Beetlejuice"]),
+            CustomIntent(name="greeting", patterns=[r"\bhello\b"], responses=["Boo!"]),
+        ],
+    )
+    base_path = image_dir / "ghost.json"
+    base.save_to_file(str(base_path))
+    monkeypatch.setattr(intent_builder, "personality_search_dirs", lambda: [str(image_dir), str(data_dir)])
+    monkeypatch.setattr(intent_builder, "writable_personality_dir", lambda: str(data_dir))
+    import core.intent_authoring as authoring
+    monkeypatch.setattr(authoring, "writable_personality_dir", lambda: str(data_dir))
+    return {"base_path": base_path, "override_path": data_dir / "ghost.override.json", "data_dir": data_dir}
+
+
+def test_new_intent_by_name_goes_to_the_override_file(installed_personality):
+    from core.intent_builder import load_personality
+
+    base_before = installed_personality["base_path"].read_text(encoding="utf-8")
+    intent, _ = create_custom_intent(
+        "Do you like pumpkins?", ["Pumpkins rot."], personality_name_or_path="ghost", use_llm=False,
+    )
+    assert installed_personality["base_path"].read_text(encoding="utf-8") == base_before
+    override = json.loads(installed_personality["override_path"].read_text(encoding="utf-8"))
+    assert override["intents"][0]["name"] == intent.name
+    assert override["intents"][0]["prepend"] is True
+    merged = load_personality("ghost")
+    assert merged.intents[0].name == intent.name  # matched before the built-in intents
+    assert [i.name for i in merged.intents[1:]] == ["favorite_movie", "greeting"]
+    assert "prepend" not in merged.intents[0].to_dict()
+
+
+def test_override_survives_a_changed_base_profile(installed_personality):
+    from core.intent_builder import load_personality
+
+    create_custom_intent("Do you like pumpkins?", ["Pumpkins rot."], personality_name_or_path="ghost", use_llm=False)
+    base = PersonalityProfile.load_from_file(str(installed_personality["base_path"]))
+    base.intents.append(CustomIntent(name="new_in_update", patterns=[r"\bupdate\b"], responses=["New!"]))
+    base.save_to_file(str(installed_personality["base_path"]))
+    names = [i.name for i in load_personality("ghost").intents]
+    assert "new_in_update" in names and "like_pumpkins" in names
+
+
+def test_append_by_name_keeps_base_responses_and_adds_the_new_one(installed_personality):
+    from core.intent_builder import load_personality
+
+    create_custom_intent(
+        "What is your favorite movie?", ["Hocus Pocus!"], personality_name_or_path="ghost",
+        collision_action="append", use_llm=False,
+    )
+    override = json.loads(installed_personality["override_path"].read_text(encoding="utf-8"))
+    assert override["intents"] == [{"name": "favorite_movie", "append": True, "responses": ["Hocus Pocus!"]}]
+    assert load_personality("ghost").get_intent("favorite_movie").responses == ["Beetlejuice", "Hocus Pocus!"]
+    # a second append joins the stored entry, and repeating a response adds nothing
+    create_custom_intent(
+        "What is your favorite movie?", ["Hocus Pocus!", "Ghostbusters!"], personality_name_or_path="ghost",
+        collision_action="append", use_llm=False,
+    )
+    assert load_personality("ghost").get_intent("favorite_movie").responses == ["Beetlejuice", "Hocus Pocus!", "Ghostbusters!"]
+
+
+def test_overwrite_by_name_replaces_the_intent_in_the_override_file(installed_personality):
+    from core.intent_builder import load_personality
+
+    create_custom_intent(
+        "What is your favorite movie?", ["Ghostbusters!"], personality_name_or_path="ghost",
+        collision_action="overwrite", use_llm=False,
+    )
+    merged = load_personality("ghost")
+    assert merged.get_intent("favorite_movie").responses == ["Ghostbusters!"]
+    assert [i.name for i in merged.intents].count("favorite_movie") == 1
+    assert merged.intents[0].name == "favorite_movie"
+
+
+def test_dry_run_by_name_writes_nothing(installed_personality):
+    create_custom_intent("Do you like pumpkins?", ["Pumpkins rot."], personality_name_or_path="ghost", use_llm=False, dry_run=True)
+    assert not installed_personality["override_path"].exists()
+
+
+def test_unknown_name_creates_a_new_profile_in_the_data_folder(installed_personality):
+    create_custom_intent("Can you fly?", ["Only when thrown."], personality_name_or_path="newbie", use_llm=False)
+    created = installed_personality["data_dir"] / "newbie.json"
+    assert PersonalityProfile.load_from_file(str(created)).intents[0].responses == ["Only when thrown."]
+
+
+def test_custom_intent_target_names_the_file_that_is_written(installed_personality, tmp_path):
+    from core.intent_authoring import custom_intent_target
+
+    assert custom_intent_target("ghost") == str(installed_personality["override_path"])
+    assert custom_intent_target(str(installed_personality["base_path"])) == str(installed_personality["base_path"])
+    assert custom_intent_target("newbie") == str(installed_personality["data_dir"] / "newbie.json")
+
+
+def test_apply_override_prepend_orders_intents_and_moves_existing_ones():
+    profile = PersonalityProfile(
+        personality="p", display_name="P", description="",
+        intents=[
+            CustomIntent(name="a", patterns=[r"\ba\b"], responses=["A"]),
+            CustomIntent(name="b", patterns=[r"\bb\b"], responses=["B"]),
+            CustomIntent(name="c", patterns=[r"\bc\b"], responses=["C"]),
+        ],
+    )
+    merged = profile.apply_override({"intents": [
+        {"name": "new2", "patterns": [r"\bn2\b"], "responses": ["N2"], "prepend": True},
+        {"name": "c", "responses": ["C2"], "prepend": True},
+        {"name": "late", "patterns": [r"\blate\b"], "responses": ["L"]},
+    ]})
+    assert [i.name for i in merged.intents] == ["new2", "c", "a", "b", "late"]
+    assert merged.get_intent("c").responses == ["C2"]
