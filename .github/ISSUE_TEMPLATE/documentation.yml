@@ -1,0 +1,41 @@
+name: Documentation Issue
+description: Report a confusing step, typo, or missing detail in the guides
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Spotted something confusing, outdated, or missing in the guides? Let us know so we can make the instructions easier to follow.
+
+  - type: dropdown
+    id: document
+    attributes:
+      label: Which guide or page?
+      description: Optional — pick the guide where you noticed the issue.
+      options:
+        - Main README (README.md)
+        - Getting Started with Docker (docs/getting_started_rpi_docker.md)
+        - Getting Started on Bare Metal (docs/getting_started_rpi_bare_metal.md)
+        - User & Operations Guide (docs/usage_guide.md)
+        - Project & Hardware Overview (docs/overview.md)
+        - Architecture or Design Spec (docs/architecture.md / docs/design_spec.md)
+        - Other / Not sure
+    validations:
+      required: false
+
+  - type: textarea
+    id: what_is_unclear
+    attributes:
+      label: What was confusing, missing, or incorrect?
+      description: Tell us which step or section tripped you up and what happened.
+      placeholder: "For example: In Step 3 of the Docker guide, it wasn't clear whether to run the command on my Mac or on the Raspberry Pi."
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How could we make it clearer?
+      description: Optional — share any wording or extra detail that would have helped you.
+    validations:
+      required: false

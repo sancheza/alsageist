@@ -1,0 +1,48 @@
+name: Feature Request
+description: Suggest a new idea, character personality, or improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make AlsaGeist better? Tell us about it below!
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: What area is this idea for?
+      description: Optional — choose the closest match if you know it.
+      options:
+        - Not sure / General
+        - Character personalities, jokes, or songs
+        - Voice recognition or AI replies
+        - Audio, LED, or arcade button behavior
+        - Setup, Docker, or Raspberry Pi support
+        - Remote control or configuration
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe your idea
+      description: What would you like AlsaGeist to do?
+      placeholder: "For example: Add a pirate skeleton personality with sea shanties and pirate jokes."
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why would this be helpful?
+      description: Optional — how would you use this or what problem does it solve?
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Any extra details or examples?
+      description: Optional — sample phrases, links, or workarounds you've tried.
+    validations:
+      required: false

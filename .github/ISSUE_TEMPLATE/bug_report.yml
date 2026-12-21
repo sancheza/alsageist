@@ -1,0 +1,113 @@
+name: Bug Report
+description: Something isn't working as expected — tell us what happened
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for letting us know something isn't working! Fill out the required questions below, and skip any optional ones you aren't sure about.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Hardware platform & setup method
+      description: What device are you running AlsaGeist on, and how was it set up?
+      options:
+        - Raspberry Pi 3 (Docker)
+        - Raspberry Pi 3 (Bare metal / Python)
+        - Raspberry Pi 4 or 5 (Docker)
+        - Raspberry Pi 4 or 5 (Bare metal / Python)
+        - Raspberry Pi Zero / Zero 2 W
+        - macOS (Terminal / Python)
+        - Other / Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: audio_hardware
+    attributes:
+      label: Audio & button hardware
+      description: Which microphone, speaker, or Voice HAT are you using?
+      options:
+        - Google AIY Voice Kit V1 (2017 Voice HAT)
+        - Google AIY Voice Kit V2 (2018 Voice Bonnet)
+        - USB speakerphone or USB sound card
+        - Built-in Mac microphone and speaker
+        - Other / Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Describe the problem in plain words.
+      placeholder: "For example: When I spoke into the microphone, the button light turned solid, but Grimjaw never replied."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing when this happened?
+      description: Optional — share the steps you took so we can try to reproduce it.
+      placeholder: |
+        1. Turned on the Raspberry Pi
+        2. Said "Tell me a joke"
+        3. Waited 10 seconds with no sound
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen instead?
+      description: Optional — what should it have done?
+      placeholder: "For example: I expected Grimjaw to speak a response out loud."
+    validations:
+      required: false
+
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Which part of AlsaGeist seems affected?
+      description: Optional — pick the closest area if you know it.
+      options:
+        - Not sure
+        - Setup or installation (Docker / Raspberry Pi OS)
+        - Microphone or speaker audio
+        - Speech recognition (understanding what was said)
+        - Character voice or replies (speech / jokes / AI)
+        - Songs / Music Box
+        - Arcade button or LED light
+        - Wi-Fi / network connection
+        - Remote control CLI (alsageist_ctl)
+    validations:
+      required: false
+
+  - type: input
+    id: engine_personality
+    attributes:
+      label: Character & speech settings (if changed)
+      description: Optional — e.g., personality (grimjaw, jinglebones, or custom), offline Vosk vs Groq/Gemini, or AlsaGeist version.
+      placeholder: "e.g., grimjaw, offline Vosk, v1.2.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages, logs, or extra details
+      description: Optional — paste any error text or attach screenshots here. Please remove API keys or passwords before pasting.
+      placeholder: Paste any error output or extra notes here...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Privacy check
+      description: Optional reminder before submitting
+      options:
+        - label: I removed any API keys, Wi-Fi passwords, or .env secrets before pasting logs or settings.
+          required: false

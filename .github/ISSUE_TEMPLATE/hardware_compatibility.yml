@@ -1,0 +1,59 @@
+name: Hardware Compatibility Report
+description: Share whether AlsaGeist worked (or didn't) on a specific Raspberry Pi, mic, speaker, or OS
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tested AlsaGeist on a Raspberry Pi, USB speakerphone, Voice HAT, or other hardware? Sharing what worked — or what didn't — helps other builders pick compatible parts!
+
+  - type: input
+    id: device_board
+    attributes:
+      label: Computer or Raspberry Pi model
+      description: Which board or computer did you test on?
+      placeholder: "e.g., Raspberry Pi 4 Model B (4 GB), Raspberry Pi Zero 2 W, MacBook Air M2"
+    validations:
+      required: true
+
+  - type: input
+    id: audio_kit
+    attributes:
+      label: Microphone, speaker, or Voice HAT
+      description: What audio hardware (and button/LED, if any) did you connect?
+      placeholder: "e.g., Google AIY Voice Kit V1, Anker PowerConf S3 USB speakerphone"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: status
+    attributes:
+      label: Did it work?
+      options:
+        - Worked great out of the box
+        - Worked with some extra setup or tweaks
+        - Partially worked (some features had issues)
+        - Did not work
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: How did you run AlsaGeist?
+      description: Optional
+      options:
+        - Docker (setup_docker.sh)
+        - Bare metal / Python (setup_rpi_os.sh or manual venv)
+        - macOS (local Python)
+        - Other / Not sure
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, tweaks, or performance details
+      description: Optional — share anything helpful (OS version, power supply, response speed, ALSA tweaks, or what failed). Please remove any API keys or passwords.
+      placeholder: "e.g., Ran on Raspberry Pi OS Lite 64-bit (Bookworm). Needed to set MIC_GAIN=2.0 in .env."
+    validations:
+      required: false

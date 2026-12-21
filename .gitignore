@@ -56,6 +56,9 @@ models/vosk*
 *.bak
 *.sock
 *.npy
+/:memory:.ses
+/assets/
+/z
 
 # Private files (never commit internal/sensitive docs or configs)
 private-*
