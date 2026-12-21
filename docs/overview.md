@@ -148,8 +148,8 @@ AlsaGeist runs on **Raspberry Pi OS Lite (64-bit)** based on Debian 12 (Bookworm
 3. Choose OS: **Raspberry Pi OS (other)** $\rightarrow$ **Raspberry Pi OS Lite (64-bit)**.
 4. Choose Storage: Select your MicroSD card.
 5. In OS Customization settings:
-   * **Hostname:** Enter your preferred hostname (e.g., `alsageist`).
-   * **Username and Password:** Set a Linux username and password (e.g., `alsageist`).
+   * **Hostname:** Enter any hostname you like (e.g., `alsageist`).
+   * **Username and Password:** Set any Linux username and password (any name works; this example uses `alsageist`).
    * **Wireless LAN:** Enter your Wi-Fi SSID and password.
    * **Services:** Enable SSH with password authentication or authorized public keys.
 6. Select **Write** and wait for verification to complete.
@@ -161,7 +161,7 @@ Verify network connectivity from your workstation:
 ssh <username>@<hostname>.local
 ```
 
-Expected output:
+Expected output (where `alsageist` shows the username and hostname you chose):
 ```text
 Linux alsageist 6.6.x+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.6.x aarch64
 alsageist@alsageist:~$

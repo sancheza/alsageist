@@ -43,9 +43,9 @@ Do this on your Linux, macOS, or Windows computer:
    * **OS:** select **Raspberry Pi OS (other)** → **Raspberry Pi OS Lite (64-bit)** (`2026-10-06-raspios-bookworm-arm64-lite.img` or newer), then **Next**.
    * **Storage:** select the microSD card (leave **Exclude system drives** enabled), then **Next**.
    * **Customisation:** complete each sub-step below, selecting **Next** after each. The **Wi-Fi** and **Remote Access** sub-steps are optional and let the Pi boot headless (onto your network with SSH enabled, no keyboard or monitor needed). Skip them only if you will attach a keyboard and monitor.
-     * **Hostname:** e.g. `alsageist` (letters, numbers, and hyphens only).
+     * **Hostname:** any hostname you like, e.g. `alsageist` (letters, numbers, and hyphens only).
      * **Localisation:** choose your capital city. This sets the time zone, keyboard layout, and Wi-Fi regulatory domain (Wi-Fi stays disabled without a regulatory domain).
-     * **User:** choose a username (the examples in this guide use `pi`) and a password. There is no default account, so you must set one.
+     * **User:** choose any Linux username you like (any name works; the examples in this guide use `pi`) and a password. There is no default account, so you must set one.
      * **Wi-Fi (optional, for headless boot):** choose a secure network, then enter the **SSID** and **password**. Turn on **Hidden SSID** only if your network does not broadcast its name. A Pi connected by Ethernet does not need Wi-Fi settings.
      * **Remote Access (optional, for headless boot):** turn on **Enable SSH**, then choose **Use password authentication**, or **Use public key authentication** and paste your public key.
      * **Raspberry Pi Connect:** optional; leave it off.
@@ -95,7 +95,7 @@ sudo reboot
 
 Wait a minute for the Pi to restart, then reconnect with SSH.
 
-2. Clone the repository into your home directory (`~`, which is `/home/<username>`, e.g. `/home/pi`) and navigate into the project directory:
+2. Clone the repository into your home directory (`~`, which is `/home/<username>`, e.g. `/home/pi` for user `pi` or `/home/<your-username>` for the name you chose) and navigate into the project directory:
 
 ```bash
 cd ~
@@ -111,7 +111,7 @@ cd alsageist
 
 `--personality` chooses the character: `grimjaw` (the default) or `jinglebones`. Without the option, the script lists the installed personalities and asks which one to run. It writes the choice to `.env` as `PERSONALITY`.
 
-Expected output:
+Expected output (where `pi` and `/home/pi` show the username you chose):
 ```text
 ======================================================================
  AlsaGeist Docker Deployment & Raspbian Onboarding v1.2.0

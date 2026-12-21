@@ -54,7 +54,7 @@ AlsaGeist runs an autonomous conversational character driven by pluggable person
 
 See the complete [Getting Started with Docker Guide](docs/getting_started_rpi_docker.md) for full instructions and hardware details.
 
-**Step 1: Install the OS (on your workstation).** Using [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on Linux, macOS, or Windows, write `2026-12-18-raspios-trixie-arm64-lite.img` (Raspberry Pi OS Lite, 64-bit) or newer to a microSD card. In the OS customization settings, set a hostname, a username (the examples use `pi`), and a password. To boot without a keyboard or monitor, also (optionally) set Wi-Fi and enable SSH. Insert the card into the Raspberry Pi and power it on. See [Operating System Preparation](docs/overview.md#5-operating-system-preparation).
+**Step 1: Install the OS (on your workstation).** Using [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on Linux, macOS, or Windows, write `2026-12-18-raspios-trixie-arm64-lite.img` (Raspberry Pi OS Lite, 64-bit) or newer to a microSD card. In the OS customization settings, set any hostname and Linux username you like (any name works; the examples use `pi`), and a password. To boot without a keyboard or monitor, also (optionally) set Wi-Fi and enable SSH. Insert the card into the Raspberry Pi and power it on. See [Operating System Preparation](docs/overview.md#5-operating-system-preparation).
 
 **Step 2: Run the setup (on the Raspberry Pi itself).** Everything below runs on the Raspberry Pi, not on your workstation. Connect with `ssh <username>@<hostname>.local` (or use a keyboard and monitor). First update the fresh OS, make sure `git` is installed, and reboot, then reconnect:
 
