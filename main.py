@@ -13,9 +13,13 @@ Usage:
 import signal
 import sys
 
-from core.config import parse_args
-from core.system_utils import load_env_file
-from services.agent import AlsaGeistAgent
+try:
+    from core.config import parse_args
+    from core.system_utils import load_env_file
+    from services.agent import AlsaGeistAgent
+except ModuleNotFoundError as exc:
+    from core import runtime_hint
+    sys.exit(runtime_hint.exit_with_missing_env(exc, __file__))
 
 
 def main() -> int:

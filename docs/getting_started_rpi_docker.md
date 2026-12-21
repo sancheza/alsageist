@@ -392,15 +392,23 @@ Expected output: a number of about 350 to 400 for one personality.
 
 ## 7. Seamless Container Updates
 
-### Objective: Upgrade to the latest container image without losing character profiles, voice models, or interaction logs.
+### Objective: Upgrade to the latest repository checkout and container image without losing character profiles, voice models, or interaction logs.
 
-1. Pull the latest image:
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+1. Pull the latest repository files (host helper scripts, Compose definitions, and documentation):
+
+```bash
+git pull origin main
+```
+
+2. Pull the latest container image:
 
 ```bash
 docker compose pull
 ```
 
-2. Recreate the container with zero state loss:
+3. Recreate the container with zero state loss:
 
 ```bash
 docker compose up -d --remove-orphans

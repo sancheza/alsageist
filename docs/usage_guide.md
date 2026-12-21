@@ -1138,9 +1138,10 @@ PERSONALITY=jinglebones ./scripts/prewarm_cache.py --all
 
 **Starting Host & Directory:** Raspberry Pi, `~/alsageist` (the directory that holds `docker-compose.yml`)
 
-1. Pull the new image and recreate the container (it continues as Grimjaw):
+1. Pull the repository files and new image, then recreate the container (it continues as Grimjaw):
 
 ```bash
+git pull origin main
 docker compose pull
 docker compose up -d --remove-orphans
 ```

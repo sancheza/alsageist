@@ -337,7 +337,19 @@ def main() -> int:
 
     socket_path = args.socket_path
     if socket_path is None:
-        from core import control_server
+        try:
+            from core import control_server
+        except ModuleNotFoundError as exc:
+            import importlib.util
+            hint_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "runtime_hint.py"
+            )
+            spec = importlib.util.spec_from_file_location("runtime_hint", hint_path)
+            if spec is None or spec.loader is None:
+                raise
+            hint = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(hint)
+            return hint.exit_with_missing_env(exc, __file__)
         socket_path = control_server.default_socket_path()
 
     if cmd in ("shutdown", "poweroff"):

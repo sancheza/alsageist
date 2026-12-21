@@ -30,9 +30,19 @@ import os
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
-from core import intent_samples
-from core.intent_builder import PersonalityProfile, find_personality_file
-from core.system_utils import load_env_file
+try:
+    from core import intent_samples
+    from core.intent_builder import PersonalityProfile, find_personality_file
+    from core.system_utils import load_env_file
+except ModuleNotFoundError as exc:
+    import importlib.util
+    _hint_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "runtime_hint.py")
+    _spec = importlib.util.spec_from_file_location("runtime_hint", _hint_path)
+    if _spec is None or _spec.loader is None:
+        raise
+    _hint = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_hint)
+    sys.exit(_hint.exit_with_missing_env(exc, __file__))
 
 VERSION = "1.0.0"
 

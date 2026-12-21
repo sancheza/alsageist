@@ -65,7 +65,7 @@ sudo apt install -y git
 sudo reboot
 ```
 
-Then, from your home directory, clone the repository and run the setup. `--personality` chooses the character: `grimjaw` (the default) or `jinglebones`. Without the option, the script asks which one to run.
+Then, from your home directory on the Raspberry Pi, clone the repository and run the setup. `--personality` chooses the character: `grimjaw` (the default) or `jinglebones`. Without the option, the script asks which one to run.
 
 ```bash
 cd ~
