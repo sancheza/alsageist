@@ -396,25 +396,33 @@ Expected output: a number of about 350 to 400 for one personality.
 
 **Starting Host & Directory:** Raspberry Pi, `~/alsageist`
 
-1. Pull the latest repository files (host helper scripts, Compose definitions, and documentation):
+1. Move into the repository directory and pull the latest files (host helper scripts, Compose definitions, and documentation):
 
 ```bash
+cd ~/alsageist
 git pull origin main
 ```
 
-2. Pull the latest container image:
+2. Pull the latest container image and recreate the container with zero state loss:
 
 ```bash
 docker compose pull
-```
-
-3. Recreate the container with zero state loss:
-
-```bash
 docker compose up -d --remove-orphans
 ```
 
-All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host. The deployment continues with the personality set in `.env`.
+3. Verify the updated container is healthy and responding:
+
+```bash
+docker exec alsageist python3 scripts/alsageist_ctl.py status
+```
+
+4. *(Optional)* If the release added new dialogue lines or songs, pre-render any missing audio cache entries (already-cached files are skipped):
+
+```bash
+docker compose exec alsageist python3 scripts/prewarm_cache.py --all
+```
+
+All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host. The deployment continues with the saved runtime state (`data/active_personality.json`, `data/volume.json`) or the settings in `.env`.
 
 > [!NOTE]
 > To move a Grimjaw deployment to Jinglebones after the update, follow [Add Jinglebones to an installation that already runs Grimjaw](usage_guide.md#76-built-in-personalities).

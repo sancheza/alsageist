@@ -1144,6 +1144,7 @@ PERSONALITY=jinglebones ./scripts/prewarm_cache.py --all
 1. Pull the repository files and new image, then recreate the container (it continues as Grimjaw):
 
 ```bash
+cd ~/alsageist
 git pull origin main
 docker compose pull
 docker compose up -d --remove-orphans
