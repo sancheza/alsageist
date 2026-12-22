@@ -1324,5 +1324,49 @@ def test_build_startup_announcement_cache_status_reporting():
         assert "fully pre-warmed" not in text
 
 
+def test_agent_voice_command_volume_set_step_and_query():
+    """Voice volume commands query, set, step up, and step down playback volume."""
+    agent = make_bare_agent(voice_command_password="alsageist")
+    agent.audio.volume = 0.5
+
+    reply, intent = agent._resolve_dialogue_response("what is the volume")
+    assert intent == "system_volume_query"
+    assert reply == "Volume 50 percent."
+    assert agent.audio.volume == 0.5
+
+    reply, intent = agent._resolve_dialogue_response("set volume to 30")
+    assert intent == "system_volume_set"
+    assert reply == "Volume 30 percent."
+    assert agent.audio.volume == 0.3
+
+    reply, intent = agent._resolve_dialogue_response("turn the volume up by twenty")
+    assert intent == "system_volume_up"
+    assert reply == "Volume 50 percent."
+    assert agent.audio.volume == 0.5
+
+    reply, intent = agent._resolve_dialogue_response("turn the volume down")
+    assert intent == "system_volume_down"
+    assert reply == "Volume 40 percent."
+    assert agent.audio.volume == 0.4
+
+
+def test_agent_voice_command_volume_zero_announcement_remains_audible():
+    """Setting volume to 0% speaks the confirmation audibly, then restores 0%."""
+    agent = make_bare_agent(voice_command_password="alsageist")
+    agent.audio.volume = 0.5
+    agent.audio.sample_rate = 16000
+    agent.vad.calculate_rms.return_value = 0.05
+    agent.stt.transcribe = MagicMock(return_value="set volume to zero")
+    agent.tts.synthesize = MagicMock(return_value=(np.zeros(1600, dtype=np.float32), 16000))
+
+    seen_volumes = []
+    agent.audio.play_audio.side_effect = lambda *a, **k: seen_volumes.append(agent.audio.volume)
+
+    agent._handle_utterance(np.ones(1600, dtype=np.float32))
+
+    assert seen_volumes == [0.5]
+    assert agent.audio.volume == 0.0
+
+
 
 

@@ -24,7 +24,18 @@ COMMAND_FALLBACK_QUERY = "system_fallback_query"
 COMMAND_FALLBACK_ENABLE = "system_fallback_enable"
 COMMAND_FALLBACK_DISABLE = "system_fallback_disable"
 COMMAND_MUTE = "system_mute"
+COMMAND_VOLUME_QUERY = "system_volume_query"
+COMMAND_VOLUME_SET = "system_volume_set"
+COMMAND_VOLUME_UP = "system_volume_up"
+COMMAND_VOLUME_DOWN = "system_volume_down"
 COMMAND_ACCESS_DENIED = "system_access_denied"
+
+VOLUME_COMMANDS = {
+    COMMAND_VOLUME_QUERY,
+    COMMAND_VOLUME_SET,
+    COMMAND_VOLUME_UP,
+    COMMAND_VOLUME_DOWN,
+}
 
 PRIVILEGED_COMMANDS = {
     COMMAND_SHUTDOWN,
@@ -147,6 +158,160 @@ _MODE_AUTO_PATTERN = re.compile(
     r"(?:auto|automatic)(?:\s+mode)?$",
     re.IGNORECASE,
 )
+
+# Volume query commands: "what is the volume", "current volume", "how loud are you", "volume"
+_VOLUME_QUERY_PATTERN = re.compile(
+    r"^(?:(?:what(?:'?s|\s+is)?|which|check|tell\s+me)\s+)?(?:your\s+|the\s+|current\s+)?volume(?:\s+(?:level|setting|status|now))?(?:\s+please)?$"
+    r"|^(?:what(?:'?s|\s+is)\s+)?(?:your\s+|the\s+|current\s+)?volume\s+(?:set\s+to|at)(?:\s+please)?$"
+    r"|^how\s+loud\s+(?:are\s+you|is\s+(?:it|the\s+volume))(?:\s+please)?$"
+    r"|^volume\s+(?:level|status|check)(?:\s+please)?$",
+    re.IGNORECASE,
+)
+
+# Volume up commands: "turn the volume up", "volume up", "increase volume by 20", "louder"
+_VOLUME_UP_PATTERN = re.compile(
+    r"^(?:(?:(?:turn|crank|bump|put|bring|move)\s+(?:the\s+)?volume\s+up"
+    r"|(?:turn|crank|bump|put|bring|move)\s+up\s+(?:the\s+)?volume"
+    r"|(?:increase|raise|boost)\s+(?:the\s+)?volume"
+    r"|volume\s+up)(?:\s+(?:by\s+)?(?P<step>.+?))?"
+    r"|(?:speak\s+|talk\s+|be\s+|a\s+(?:little|bit)\s+)?louder)(?:\s+please)?$",
+    re.IGNORECASE,
+)
+
+# Volume down commands: "turn the volume down", "volume down", "lower volume", "quieter", "softer"
+_VOLUME_DOWN_PATTERN = re.compile(
+    r"^(?:(?:(?:turn|drop|put|bring|move)\s+(?:the\s+)?volume\s+down"
+    r"|(?:turn|drop|put|bring|move)\s+down\s+(?:the\s+)?volume"
+    r"|(?:decrease|lower|reduce)\s+(?:the\s+)?volume"
+    r"|volume\s+down)(?:\s+(?:by\s+)?(?P<step>.+?))?"
+    r"|(?:speak\s+|talk\s+|be\s+|a\s+(?:little|bit)\s+)?(?:quieter|softer))(?:\s+please)?$",
+    re.IGNORECASE,
+)
+
+# Set absolute volume: "set volume to 30", "volume 40 percent", "set the volume to thirty"
+_VOLUME_SET_PATTERN = re.compile(
+    r"^(?:(?:set|change|adjust|make|put|turn)\s+(?:the\s+)?volume|volume)"
+    r"(?:\s+(?:to|at))?\s+(?P<val>.+?)(?:\s+please)?$",
+    re.IGNORECASE,
+)
+
+_NUMBER_UNITS = {
+    "zero": 0,
+    "oh": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+}
+
+_NUMBER_TENS = {
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fourty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
+
+DEFAULT_VOLUME_STEP_PCT = 10
+
+
+class VolumeRequest(NamedTuple):
+    """A spoken request to inspect or adjust playback volume."""
+
+    command: str  # COMMAND_VOLUME_QUERY, COMMAND_VOLUME_SET, COMMAND_VOLUME_UP, COMMAND_VOLUME_DOWN
+    value: Optional[int] = None  # 0..100 for SET, step percentage points for UP/DOWN, None for QUERY
+
+
+def _parse_spoken_number(text: str, allow_keywords: bool = False) -> Optional[int]:
+    """Parse digits or English number words (0-100) from normalized speech.
+
+    Args:
+        text: Substring containing the spoken number (with optional trailing 'percent').
+        allow_keywords: When True, also recognize 'max', 'maximum', and 'full' as 100.
+
+    Returns:
+        Integer percentage clamped to 0..100, or None if not a recognized number.
+    """
+    cleaned = re.sub(r"\s*(?:percent|percentage)\s*$", "", text.strip(), flags=re.IGNORECASE).strip()
+    if not cleaned:
+        return None
+    if allow_keywords and cleaned in ("max", "maximum", "full"):
+        return 100
+    if re.fullmatch(r"\d+", cleaned):
+        return min(100, max(0, int(cleaned)))
+    if cleaned in ("hundred", "one hundred", "a hundred"):
+        return 100
+    if cleaned in _NUMBER_UNITS:
+        return _NUMBER_UNITS[cleaned]
+    if cleaned in _NUMBER_TENS:
+        return _NUMBER_TENS[cleaned]
+    parts = cleaned.split()
+    if len(parts) == 2 and parts[0] in _NUMBER_TENS and parts[1] in _NUMBER_UNITS and 1 <= _NUMBER_UNITS[parts[1]] <= 9:
+        return _NUMBER_TENS[parts[0]] + _NUMBER_UNITS[parts[1]]
+    return None
+
+
+def _match_volume_stripped(stripped: str) -> Optional[VolumeRequest]:
+    """Match a prefix-stripped, normalized utterance against volume voice commands."""
+    if _VOLUME_QUERY_PATTERN.match(stripped):
+        return VolumeRequest(COMMAND_VOLUME_QUERY, None)
+
+    for pattern, cmd in ((_VOLUME_UP_PATTERN, COMMAND_VOLUME_UP), (_VOLUME_DOWN_PATTERN, COMMAND_VOLUME_DOWN)):
+        match = pattern.match(stripped)
+        if match:
+            step_raw = match.groupdict().get("step")
+            if step_raw is None:
+                return VolumeRequest(cmd, DEFAULT_VOLUME_STEP_PCT)
+            step = _parse_spoken_number(step_raw, allow_keywords=False)
+            if step is not None:
+                return VolumeRequest(cmd, step)
+            return None
+
+    match = _VOLUME_SET_PATTERN.match(stripped)
+    if match:
+        level = _parse_spoken_number(match.group("val"), allow_keywords=True)
+        if level is not None:
+            return VolumeRequest(COMMAND_VOLUME_SET, level)
+
+    return None
+
+
+def match_volume_request(user_text: str, password: Optional[str] = None) -> Optional[VolumeRequest]:
+    """Recognize a spoken request to query or change playback volume.
+
+    Args:
+        user_text: Transcribed speech.
+        password: Optional verbal password (stripped if spoken as a prefix/phrase).
+
+    Returns:
+        A ``VolumeRequest`` if the utterance is a volume command, else None.
+    """
+    if not user_text or not user_text.strip():
+        return None
+    clean, _, _ = _strip_password(normalize_query(user_text), password)
+    stripped = _PREFIX_PATTERN.sub("", clean).strip()
+    if not stripped:
+        return None
+    return _match_volume_stripped(stripped)
 
 _PASSWORD_PREFIX = (
     r"(?:als[aei]|alc[ie]|alz[ae]|alph?a|als?o|els[ae]|elz[ae]|aus[ae]r?|ous[ae]r?|all\s+the|auf(?:\s+die)?)"
@@ -288,6 +453,11 @@ def match_voice_command_detailed(
     # 10. Switch to automatic mode
     elif _MODE_AUTO_PATTERN.match(stripped):
         matched_cmd = COMMAND_MODE_AUTO
+    # 11. Volume query or adjustment
+    else:
+        vol_req = _match_volume_stripped(stripped)
+        if vol_req is not None:
+            matched_cmd = vol_req.command
 
     if matched_cmd is None:
         return None, None

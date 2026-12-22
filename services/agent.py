@@ -790,12 +790,7 @@ class AlsaGeistAgent:
         self.reset_dialogue()
         self.vad.reset()
 
-        vol_msg = f"Volume {pct} percent."
-        profile = self.active_profile
-        if profile and getattr(profile, "system_announcements", None):
-            tmpl = profile.system_announcements.get("volume_template")
-            if tmpl:
-                vol_msg = safe_format(tmpl, vol_msg, percent=pct)
+        vol_msg = self._format_volume_announcement(pct)
 
         # Ensure the volume announcement is audible even when cycled to 0%
         if new_vol <= 0.05:
@@ -1075,6 +1070,34 @@ class AlsaGeistAgent:
             return self._announcement("fallback_disabled"), command
 
         return self._announcement("offline_mode"), command
+
+    def _format_volume_announcement(self, percent: int) -> str:
+        """Format the spoken volume level using the active profile's template."""
+        fallback = f"Volume {percent} percent."
+        profile = self.active_profile
+        if profile and getattr(profile, "system_announcements", None):
+            tmpl = profile.system_announcements.get("volume_template")
+            if tmpl:
+                return safe_format(tmpl, fallback, percent=percent)
+        return fallback
+
+    def _execute_volume_command(self, request: voice_commands.VolumeRequest) -> Tuple[str, str]:
+        """Execute a spoken volume query or adjustment and return reply and intent."""
+        current_pct = int(round(self.audio.volume * 100))
+        if request.command == voice_commands.COMMAND_VOLUME_QUERY:
+            return self._format_volume_announcement(current_pct), request.command
+
+        if request.command == voice_commands.COMMAND_VOLUME_SET:
+            target_pct = 0 if request.value is None else request.value
+        elif request.command == voice_commands.COMMAND_VOLUME_UP:
+            step = voice_commands.DEFAULT_VOLUME_STEP_PCT if request.value is None else request.value
+            target_pct = min(100, current_pct + step)
+        else:
+            step = voice_commands.DEFAULT_VOLUME_STEP_PCT if request.value is None else request.value
+            target_pct = max(0, current_pct - step)
+
+        applied = self.set_volume(target_pct / 100.0)
+        return self._format_volume_announcement(int(round(applied * 100))), request.command
 
     # ------------------------------------------------------------------
     # Songs
@@ -1404,8 +1427,12 @@ class AlsaGeistAgent:
             if answered is not None:
                 return answered
 
-        # System voice commands (shutdown, mode toggle, mode query) take priority over normal dialogue
+        # System voice commands (shutdown, mode toggle, volume, mode query) take priority over normal dialogue
         pwd = getattr(self, "voice_command_password", None)
+        vol_request = voice_commands.match_volume_request(user_text, password=pwd)
+        if vol_request is not None:
+            return self._execute_volume_command(vol_request)
+
         cmd, raw_cmd = voice_commands.match_voice_command_detailed(user_text, password=pwd)
         if cmd is not None:
             if cmd == voice_commands.COMMAND_ACCESS_DENIED and raw_cmd:
@@ -1617,12 +1644,19 @@ class AlsaGeistAgent:
         )
 
         # 5. Audio Playback to Speaker (Mute mic capture to prevent self-triggering)
+        restore_volume = None
+        if matched_intent in voice_commands.VOLUME_COMMANDS and self.audio.volume <= 0.05:
+            restore_volume = self.audio.volume
+            self.audio.volume = 0.5
         try:
             self._play_speech_audio(audio_data, sample_rate, blocking=True, cooldown_sec=0.25)
         except Exception as exc:  # audio device errors (unplugged, underrun) must not end the service
             print(f"Playback Error: {exc}")
             self._error_pause()
             return
+        finally:
+            if restore_volume is not None:
+                self.set_volume(restore_volume)
 
         songs, self._pending_songs = self._pending_songs, None
         if songs:

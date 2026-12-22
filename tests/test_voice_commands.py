@@ -19,10 +19,16 @@ from core.voice_commands import (
     COMMAND_MUTE,
     COMMAND_SHUTDOWN,
     COMMAND_VOICE_QUERY,
+    COMMAND_VOLUME_DOWN,
+    COMMAND_VOLUME_QUERY,
+    COMMAND_VOLUME_SET,
+    COMMAND_VOLUME_UP,
     PRIVILEGED_COMMANDS,
+    VolumeRequest,
     is_verbal_password,
     match_voice_command,
     match_voice_command_detailed,
+    match_volume_request,
 )
 
 
@@ -475,3 +481,63 @@ def test_match_voice_command_mute(phrase):
 def test_match_voice_command_mute_privileged(phrase, expected_cmd):
     """Verify mute is treated as a privileged command requiring verbal password."""
     assert match_voice_command(phrase, password="alsageist") == expected_cmd
+
+
+@pytest.mark.parametrize("phrase, expected_cmd, expected_val", [
+    ("what is the volume", COMMAND_VOLUME_QUERY, None),
+    ("what's the volume", COMMAND_VOLUME_QUERY, None),
+    ("what is your volume", COMMAND_VOLUME_QUERY, None),
+    ("current volume", COMMAND_VOLUME_QUERY, None),
+    ("volume", COMMAND_VOLUME_QUERY, None),
+    ("volume level", COMMAND_VOLUME_QUERY, None),
+    ("how loud are you", COMMAND_VOLUME_QUERY, None),
+    ("jinglebones what is the volume", COMMAND_VOLUME_QUERY, None),
+    ("set volume to 30", COMMAND_VOLUME_SET, 30),
+    ("set the volume to 45 percent", COMMAND_VOLUME_SET, 45),
+    ("change volume to 80", COMMAND_VOLUME_SET, 80),
+    ("volume 20", COMMAND_VOLUME_SET, 20),
+    ("volume 100 percent", COMMAND_VOLUME_SET, 100),
+    ("set volume to zero", COMMAND_VOLUME_SET, 0),
+    ("set volume to thirty", COMMAND_VOLUME_SET, 30),
+    ("set volume to twenty five percent", COMMAND_VOLUME_SET, 25),
+    ("set volume to twenty-five", COMMAND_VOLUME_SET, 25),
+    ("set volume to one hundred", COMMAND_VOLUME_SET, 100),
+    ("set volume to maximum", COMMAND_VOLUME_SET, 100),
+    ("set volume two", COMMAND_VOLUME_SET, 2),
+    ("set volume to two", COMMAND_VOLUME_SET, 2),
+    ("jinglebones set volume to 10 please", COMMAND_VOLUME_SET, 10),
+    ("turn the volume up", COMMAND_VOLUME_UP, 10),
+    ("turn up the volume", COMMAND_VOLUME_UP, 10),
+    ("volume up", COMMAND_VOLUME_UP, 10),
+    ("increase volume", COMMAND_VOLUME_UP, 10),
+    ("louder", COMMAND_VOLUME_UP, 10),
+    ("can you speak louder", COMMAND_VOLUME_UP, 10),
+    ("turn volume up by 20", COMMAND_VOLUME_UP, 20),
+    ("increase volume by fifteen percent", COMMAND_VOLUME_UP, 15),
+    ("turn the volume down", COMMAND_VOLUME_DOWN, 10),
+    ("turn down the volume", COMMAND_VOLUME_DOWN, 10),
+    ("volume down", COMMAND_VOLUME_DOWN, 10),
+    ("lower the volume", COMMAND_VOLUME_DOWN, 10),
+    ("quieter", COMMAND_VOLUME_DOWN, 10),
+    ("softer please", COMMAND_VOLUME_DOWN, 10),
+    ("turn volume down by 25", COMMAND_VOLUME_DOWN, 25),
+    ("decrease volume by ten percent", COMMAND_VOLUME_DOWN, 10),
+])
+def test_match_volume_request(phrase, expected_cmd, expected_val):
+    """Verify spoken volume queries, absolute levels, and relative adjustments."""
+    req = match_volume_request(phrase, password="alsageist")
+    assert req == VolumeRequest(expected_cmd, expected_val)
+    assert match_voice_command(phrase, password="alsageist") == expected_cmd
+
+
+@pytest.mark.parametrize("phrase", [
+    "turn down for what",
+    "set volume to",
+    "set volume to purple",
+    "a book with high volume",
+    "say that again a little louder",
+])
+def test_match_volume_request_ignores_non_commands(phrase):
+    """Unrelated sentences with volume-related words do not false-trigger."""
+    assert match_volume_request(phrase) is None
+    assert match_voice_command(phrase) is None
