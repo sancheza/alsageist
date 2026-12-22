@@ -22,6 +22,7 @@ from core import (
     system_utils,
     voice_commands,
     voice_config,
+    volume_state,
     wifi_manager,
 )
 from core.audio_io import AudioIO
@@ -114,6 +115,7 @@ class AlsaGeistAgent:
         self._song_title = ""
         self._last_song_id = None
         self._personality_state_file = personality_state.default_state_path(REPO_ROOT)
+        self._volume_state_file = volume_state.default_state_path(REPO_ROOT)
 
         personality = self._startup_personality(args)
         self.profile: Optional[PersonalityProfile] = self._load_profile(personality)
@@ -246,6 +248,37 @@ class AlsaGeistAgent:
             print(f"Warning: Could not load personality '{name_or_path}': {exc}")
             return None
 
+    def _startup_volume(self, args: argparse.Namespace) -> float:
+        """Choose the playback volume to start with.
+
+        Order: ``--volume`` on the command line, then the volume remembered from the
+        last runtime change, then ``$VOLUME`` or ``0.5``.
+
+        Args:
+            args: Parsed command-line arguments.
+
+        Returns:
+            Volume ratio between 0.0 and 1.0.
+        """
+        requested = round(min(1.0, max(0.0, float(getattr(args, "volume", 0.5)))), 2)
+        if getattr(args, "volume_from_cli", False):
+            return requested
+        path = getattr(self, "_volume_state_file", None)
+        saved = volume_state.load(path) if path else None
+        if saved is not None:
+            return saved
+        return requested
+
+    def _remember_volume(self, volume: float) -> None:
+        """Save the active volume so the next start uses it. A failure is reported, not raised."""
+        path = getattr(self, "_volume_state_file", None)
+        if not path:
+            return
+        try:
+            volume_state.save(path, volume)
+        except (OSError, ValueError) as exc:
+            print(f"Warning: could not remember volume '{volume}': {exc}")
+
     def _build_audio(self) -> AudioIO:
         """Create the in-memory audio I/O manager."""
         return AudioIO(
@@ -254,7 +287,7 @@ class AlsaGeistAgent:
             block_size=480,  # 30ms frames
             device_input=self.args.input_device,
             device_output=self.args.output_device,
-            volume=self.args.volume,
+            volume=self._startup_volume(self.args),
             mic_gain=self.args.mic_gain,
         )
 
@@ -465,17 +498,20 @@ class AlsaGeistAgent:
         """Return the playback volume (0.0 to 1.0)."""
         return self.audio.volume
 
-    def set_volume(self, volume: float) -> float:
+    def set_volume(self, volume: float, persist: bool = True) -> float:
         """Set the playback volume.
 
         Args:
             volume: Requested volume; values outside 0.0 to 1.0 are clamped.
+            persist: Whether to save the volume to disk for subsequent restarts.
 
         Returns:
             The volume that was applied.
         """
         applied = round(min(1.0, max(0.0, float(volume))), 2)
         self.audio.volume = applied
+        if persist:
+            self._remember_volume(applied)
         return applied
 
     @property
@@ -798,7 +834,7 @@ class AlsaGeistAgent:
             try:
                 self.speak(vol_msg, blocking=True, cooldown_sec=0.0)
             finally:
-                self.set_volume(new_vol)
+                self.set_volume(new_vol, persist=False)
         else:
             self.speak(vol_msg, blocking=True, cooldown_sec=0.0)
 
@@ -1656,7 +1692,7 @@ class AlsaGeistAgent:
             return
         finally:
             if restore_volume is not None:
-                self.set_volume(restore_volume)
+                self.set_volume(restore_volume, persist=False)
 
         songs, self._pending_songs = self._pending_songs, None
         if songs:

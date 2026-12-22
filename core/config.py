@@ -170,7 +170,8 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     """
     parser = build_arg_parser()
     parsed = parser.parse_args(args)
-    # A personality named on the command line is never replaced by the remembered one.
+    # Personality and volume named on the command line are never replaced by remembered state.
     argv = sys.argv[1:] if args is None else args
     parsed.personality_from_cli = any(a == "--personality" or a.startswith("--personality=") for a in argv)
+    parsed.volume_from_cli = any(a == "--volume" or a.startswith("--volume=") for a in argv)
     return parsed

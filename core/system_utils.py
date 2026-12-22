@@ -7,14 +7,16 @@ with safe simulation on developer workstations (macOS). Also loads the `.env` fi
 probes internet connectivity. Voice model resolution is in core.voice_config.
 """
 
+import json
 import os
 import re
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
-from typing import List, Optional
+from typing import Any, List, Optional
 
 
 def is_running_in_docker() -> bool:
@@ -276,4 +278,30 @@ def get_local_ip() -> Optional[str]:
     except (OSError, socket.error):
         pass
     return None
+
+
+def write_json_atomic(path: str, payload: Any, prefix: str = ".state.") -> None:
+    """Write a JSON payload to disk atomically with mode 0644.
+
+    Args:
+        path: Target file path.
+        payload: JSON-serializable object to store.
+        prefix: Temporary file prefix inside the target directory.
+
+    Raises:
+        OSError: If the file cannot be created or renamed into place.
+    """
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    descriptor, temp_path = tempfile.mkstemp(dir=directory, prefix=prefix)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+            handle.write("\n")
+        os.chmod(temp_path, 0o644)  # state files are non-secret and readable by the host user
+        os.replace(temp_path, path)
+    except OSError:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+        raise
 

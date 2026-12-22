@@ -194,6 +194,8 @@ python3 scripts/alsageist_ctl.py volume +10
 python3 scripts/alsageist_ctl.py volume -15
 ```
 
+Volume changes made at run time (by voice, `alsageist_ctl.py`, or the arcade button) are saved in `data/volume.json` and persist across restarts and reboots, overridden only by `--volume` on the command line (falling back to `VOLUME` in `.env` when nothing is saved).
+
 ---
 
 ### 3.3 Muting & Disabling the Display (Sleep/Wake)
