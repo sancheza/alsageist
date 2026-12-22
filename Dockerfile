@@ -21,25 +21,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy source code and entrypoint
-COPY pyproject.toml constraints.txt README.md main.py ./
+# Install pinned runtime dependencies first so code, song, or personality edits reuse this layer.
+COPY constraints.txt ./
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc g++ libasound2-dev portaudio19-dev libgpiod-dev python3-dev && \
+    pip install --upgrade pip setuptools wheel && \
+    pip install -r constraints.txt && \
+    apt-get purge -y --auto-remove gcc g++ libasound2-dev portaudio19-dev libgpiod-dev python3-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Copy source code and entrypoint, then register the editable package without re-resolving deps.
+COPY pyproject.toml README.md main.py ./
 COPY core/ ./core/
 COPY services/ ./services/
 COPY scripts/ ./scripts/
 COPY data/personalities/ ./data.defaults/personalities/
 COPY data/songs/ ./data.defaults/songs/
 COPY docker/entrypoint.sh /entrypoint.sh
-
-# Install AlsaGeist and its dependencies (including Raspberry Pi GPIO libraries) in editable mode,
-# pinned to the versions in constraints.txt. The compilers and -dev packages exist only for this
-# step and are removed in the same layer, so they do not stay in the image.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        gcc g++ libasound2-dev portaudio19-dev libgpiod-dev python3-dev && \
-    chmod +x /entrypoint.sh && \
-    pip install --upgrade pip setuptools wheel && \
-    pip install -c constraints.txt -e ".[rpi]" && \
-    apt-get purge -y --auto-remove gcc g++ libasound2-dev portaudio19-dev libgpiod-dev python3-dev && \
-    rm -rf /var/lib/apt/lists/*
+RUN chmod +x /entrypoint.sh && \
+    pip install -c constraints.txt -e ".[rpi]" --no-deps --no-build-isolation
 
 # Create non-root alsageist user and volume mount targets
 RUN groupadd -f -r gpio && \
