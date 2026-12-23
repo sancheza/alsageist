@@ -14,6 +14,7 @@ import time
 from typing import Optional, Tuple
 
 from core import (
+    button_mode,
     music_box,
     personality_state,
     song_cache,
@@ -84,6 +85,9 @@ class AlsaGeistAgent:
     _last_song_id = None
     _pending_songs = None
 
+    _button_mode = button_mode.DEFAULT_MODE
+    _button_mode_state_file = None
+
     def __init__(self, args: argparse.Namespace) -> None:
         """Initialize all subsystems.
 
@@ -116,6 +120,9 @@ class AlsaGeistAgent:
         self._last_song_id = None
         self._personality_state_file = personality_state.default_state_path(REPO_ROOT)
         self._volume_state_file = volume_state.default_state_path(REPO_ROOT)
+
+        self._button_mode_state_file = button_mode.default_state_path(REPO_ROOT)
+        self._button_mode = self._startup_button_mode(args)
 
         personality = self._startup_personality(args)
         self.profile: Optional[PersonalityProfile] = self._load_profile(personality)
@@ -157,15 +164,7 @@ class AlsaGeistAgent:
             self.network = NetworkMonitor(probe=lambda: self._check_internet())
             self.network.start_probe()
 
-            # With button shutdown disabled the long hold is not registered, so a long press still
-            # acts as the sleep/wake hold instead of being swallowed
-            self.led.set_button_callbacks(
-                on_press=self._on_button_press,
-                on_hold=self._on_button_hold,
-                on_long_hold=self._on_button_long_hold if env_bool("BUTTON_SHUTDOWN_ENABLED", True) else None,
-                hold_time_sec=getattr(args, "button_hold_sec", 5.0),
-                long_hold_time_sec=getattr(args, "button_shutdown_sec", 10.0),
-            )
+            self._wire_button()
 
             monitor_enabled = env_bool("LOW_POWER_MONITOR", True)
             announce_enabled = env_bool("LOW_POWER_ANNOUNCE", True)
@@ -278,6 +277,43 @@ class AlsaGeistAgent:
             volume_state.save(path, volume)
         except (OSError, ValueError) as exc:
             print(f"Warning: could not remember volume '{volume}': {exc}")
+
+    def _startup_button_mode(self, args: argparse.Namespace) -> str:
+        """Choose the button mode to start with.
+
+        Order: ``--button-mode`` on the command line, then the mode chosen at run time
+        (while BUTTON_MODE is unchanged since), then ``$BUTTON_MODE`` or simple.
+
+        Args:
+            args: Parsed command-line arguments.
+
+        Returns:
+            'simple' or 'advanced'.
+        """
+        configured = getattr(args, "button_mode", button_mode.DEFAULT_MODE)
+        if getattr(args, "button_mode_from_cli", False):
+            return configured
+        return button_mode.resolve(self._button_mode_state_file, configured)
+
+    def _wire_button(self) -> None:
+        """Register the button callbacks of the active button mode."""
+        hold_time_sec = getattr(self.args, "button_hold_sec", 5.0)
+        long_hold_time_sec = getattr(self.args, "button_shutdown_sec", 10.0)
+        if self._button_mode == button_mode.SIMPLE:
+            # No hold callbacks, so a press of any length mutes or unmutes
+            on_press, on_hold, on_long_hold = self._on_button_toggle_mute, None, None
+        else:
+            # With button shutdown disabled the long hold is not registered, so a long press
+            # still acts as the sleep/wake hold instead of being swallowed
+            on_press, on_hold = self._on_button_press, self._on_button_hold
+            on_long_hold = self._on_button_long_hold if env_bool("BUTTON_SHUTDOWN_ENABLED", True) else None
+        self.led.set_button_callbacks(
+            on_press=on_press,
+            on_hold=on_hold,
+            on_long_hold=on_long_hold,
+            hold_time_sec=hold_time_sec,
+            long_hold_time_sec=long_hold_time_sec,
+        )
 
     def _build_audio(self) -> AudioIO:
         """Create the in-memory audio I/O manager."""
@@ -548,17 +584,73 @@ class AlsaGeistAgent:
         state = getattr(self.led, "current_state", None)
         return getattr(state, "name", "UNKNOWN") if state is not None else "UNKNOWN"
 
+    @property
+    def button_mode(self) -> str:
+        """Return the active button mode ('simple' or 'advanced')."""
+        return self._button_mode
+
+    def set_button_mode(self, mode: str) -> str:
+        """Switch the button mode and remember it across restarts.
+
+        Args:
+            mode: 'simple' or 'advanced'.
+
+        Returns:
+            The mode that is now active.
+
+        Raises:
+            ValueError: If mode is not a button mode.
+        """
+        mode = str(mode).strip().lower()
+        if mode not in button_mode.MODES:
+            raise ValueError(f"Invalid button mode '{mode}'. Use 'simple' or 'advanced'.")
+        with self._state_lock:
+            self._button_mode = mode
+            self._wire_button()
+            if self._user_muted and not self.is_disabled:
+                self.led.set_state(self._idle_led_state())
+        if self._button_mode_state_file:
+            configured = getattr(self.args, "button_mode", button_mode.DEFAULT_MODE)
+            try:
+                button_mode.save(self._button_mode_state_file, mode, configured)
+            except (OSError, ValueError) as exc:
+                print(f"Warning: could not remember the button mode '{mode}': {exc}")
+        return mode
+
+    def _idle_led_state(self) -> LEDState:
+        """Return the resting LED state: off while muted in simple button mode, else idle."""
+        if self._user_muted and self._button_mode == button_mode.SIMPLE:
+            return LEDState.OFF
+        return LEDState.IDLE
+
     def set_mic_muted(self, muted: bool) -> None:
         """Mute or unmute microphone capture.
 
         A mute set here stays in force through speech playback and sleep/wake until unmuted here.
+        Music and speech that are playing carry on. Unmuting during speech takes effect when the
+        speech ends, so the microphone does not pick up the speaker.
         """
+        playing = self._speaker_busy()
+        if playing and not muted and self._song_active and self._song_listener is None:
+            self._song_listener = self._build_stop_listener(assume_unmuted=True)
         with self._mic_lock:
             self._user_muted = muted
             if muted:
                 self.audio.mute_capture()
-            elif not self.is_disabled:
+            elif not self.is_disabled and (not playing or (self._song_active and self._song_listener is not None)):
                 self.audio.unmute_capture()
+            if not self.is_disabled and self._button_mode == button_mode.SIMPLE:
+                self.led.set_state(LEDState.SPEAKING if playing and not muted else self._idle_led_state())
+
+    def _speaker_busy(self) -> bool:
+        """Return True while music or speech is playing or about to play."""
+        thread = self._song_thread
+        if self._song_active or (thread is not None and thread.is_alive()):
+            return True
+        if not self._audio_lock.acquire(blocking=False):
+            return True
+        self._audio_lock.release()
+        return False
 
     @property
     def mode_forced(self) -> bool:
@@ -623,7 +715,7 @@ class AlsaGeistAgent:
                 if not self._user_muted:
                     self.audio.unmute_capture()
             self.vad.reset()
-            self.led.set_state(LEDState.IDLE)
+            self.led.set_state(self._idle_led_state())
 
     def toggle(self) -> bool:
         """Toggle between sleep and active mode.
@@ -761,7 +853,7 @@ class AlsaGeistAgent:
                         if not self._user_muted:
                             self.audio.unmute_capture()
                         self.vad.reset()
-                        self.led.set_state(LEDState.IDLE)
+                        self.led.set_state(self._idle_led_state())
 
     def speak(
         self,
@@ -801,6 +893,24 @@ class AlsaGeistAgent:
     # ------------------------------------------------------------------
     # Button handlers
     # ------------------------------------------------------------------
+
+    def _on_button_toggle_mute(self) -> None:
+        """Handle a simple-mode press: mute or unmute the microphone and say which.
+
+        Music and speech that are playing carry on; the LED alone shows the change then.
+        A press while asleep wakes and unmutes.
+        """
+        muting = not (self.is_disabled or self._user_muted)
+        if self.is_disabled:
+            self.enable()
+        playing = self._speaker_busy()
+        if not playing:
+            self.reset_dialogue()
+        self.set_mic_muted(muting)
+        self.vad.reset()
+        print(f"\n[BUTTON] Button pressed: microphone {'muted' if muting else 'unmuted'}.")
+        if not playing:
+            self.speak(self._announcement("muted" if muting else "unmuted"), blocking=True)
 
     def _on_button_press(self) -> None:
         """Handle arcade button press: cycle volume by 10% and announce new level."""
@@ -974,7 +1084,7 @@ class AlsaGeistAgent:
             self._handle_utterance(utterance)
             self._note_activity()  # idle time counts from the end of the reply
             if not self.is_disabled:
-                self.led.set_state(LEDState.IDLE)
+                self.led.set_state(self._idle_led_state())
 
     def _recover_from_loop_error(self, exc: Exception) -> None:
         """Report an unexpected error from the main loop and get ready for the next turn."""
@@ -987,7 +1097,7 @@ class AlsaGeistAgent:
             print(f"  (recovery cleanup failed: {cleanup_exc})")
         time.sleep(LOOP_ERROR_PAUSE_SEC)
         if not self.is_disabled:
-            self.led.set_state(LEDState.IDLE)
+            self.led.set_state(self._idle_led_state())
 
     def _note_activity(self) -> None:
         """Record visitor activity and re-arm the idle conversation reset."""
@@ -1059,6 +1169,14 @@ class AlsaGeistAgent:
         if command == voice_commands.COMMAND_MUTE:
             self.set_mic_muted(True)
             return self._announcement("muted"), command
+
+        if command in (voice_commands.COMMAND_BUTTON_SIMPLE, voice_commands.COMMAND_BUTTON_ADVANCED):
+            mode = button_mode.SIMPLE if command == voice_commands.COMMAND_BUTTON_SIMPLE else button_mode.ADVANCED
+            self.set_button_mode(mode)
+            return self._announcement(f"button_mode_{mode}"), command
+
+        if command == voice_commands.COMMAND_BUTTON_QUERY:
+            return self._announcement(f"button_mode_{self.button_mode}"), command
 
         if command == voice_commands.COMMAND_MODE_OFFLINE:
             self.set_online(False)
@@ -1260,9 +1378,9 @@ class AlsaGeistAgent:
             self.speak(self._announcement("song_stopped"), blocking=False)
         return True
 
-    def _build_stop_listener(self) -> Optional["stop_listener.StopListener"]:
+    def _build_stop_listener(self, assume_unmuted: bool = False) -> Optional["stop_listener.StopListener"]:
         """Create the stop-word listener, or None when voice stop is off or unavailable."""
-        if not env_bool("SONG_VOICE_STOP", True) or self._user_muted:
+        if not env_bool("SONG_VOICE_STOP", True) or (self._user_muted and not assume_unmuted):
             return None
         try:
             recognizer = self.stt.keyword_recognizer(stop_listener.grammar_json(), sample_rate=self.audio.sample_rate)
@@ -1327,7 +1445,7 @@ class AlsaGeistAgent:
                         if not self._user_muted:
                             self.audio.unmute_capture()
                         self.vad.reset()
-                        self.led.set_state(LEDState.IDLE)
+                        self.led.set_state(self._idle_led_state())
 
     def _begin_music(self) -> int:
         """Set up the microphone, LED and stop listener for the start of music. Returns the playback generation."""
@@ -1544,7 +1662,7 @@ class AlsaGeistAgent:
     def _show_idle_unless_asleep(self) -> None:
         """Show the idle LED, except while the agent is asleep (the LED stays off)."""
         if not self.is_disabled:
-            self.led.set_state(LEDState.IDLE)
+            self.led.set_state(self._idle_led_state())
 
     def _error_pause(self) -> None:
         """Show the error LED, discard pending audio and pause before listening again."""
@@ -1758,6 +1876,8 @@ class AlsaGeistAgent:
                 parts.append(self._announcement("fallback_enabled"))
             else:
                 parts.append(self._announcement("fallback_disabled"))
+
+        parts.append(self._announcement(f"button_mode_{self.button_mode}"))
 
         if self.is_online:
             parts.append("Online mode active.")

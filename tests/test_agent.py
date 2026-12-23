@@ -50,8 +50,10 @@ def test_constructor_resolves_profile_voice_id_to_model_file(built_agent):
 
 
 def test_constructor_registers_button_callbacks(built_agent):
-    """Button press, hold and long-hold callbacks are wired to the agent."""
+    """In advanced mode, press, hold and long-hold callbacks are wired to the agent."""
     agent, mocks = built_agent
+    agent._button_mode = "advanced"
+    agent._wire_button()
     kwargs = mocks["led"].return_value.set_button_callbacks.call_args.kwargs
     assert kwargs["on_press"] == agent._on_button_press
     assert kwargs["on_hold"] == agent._on_button_hold

@@ -27,6 +27,11 @@ Usage:
     ./scripts/alsageist_ctl.py enable
     ./scripts/alsageist_ctl.py toggle
 
+    # Query or switch the push-button mode:
+    ./scripts/alsageist_ctl.py button-mode
+    ./scripts/alsageist_ctl.py button-mode simple
+    ./scripts/alsageist_ctl.py button-mode advanced
+
     # Switch operational mode:
     ./scripts/alsageist_ctl.py mode offline
     ./scripts/alsageist_ctl.py mode online
@@ -189,6 +194,7 @@ def format_status(data: Dict[str, Any]) -> str:
         f"  Network Mode:      {mode}{' (forced)' if data.get('mode_forced') else ' (auto)'} (Cloud Speech Recognition: {'Active' if mode == 'ONLINE' else 'Inactive'})",
         f"  Dialogue Engine:   {engine} (LLM Fallback: {llm_fallback})",
         f"  Hardware LED:      {led_state}",
+        f"  Button Mode:       {data.get('button_mode', 'unknown')}",
         *([f"  Now Playing:       {data['song']}"] if data.get("song") else []),
         f"  Process PID:       {pid} (Uptime: {uptime_str})",
         "=" * 64,
@@ -233,6 +239,11 @@ COMMON USAGE EXAMPLES:
      ./scripts/alsageist_ctl.py enable         # Wake up
      ./scripts/alsageist_ctl.py toggle         # Toggle between sleep and active
 
+  Push-button mode:
+     ./scripts/alsageist_ctl.py button-mode           # Show current mode
+     ./scripts/alsageist_ctl.py button-mode simple    # Press mutes / unmutes (default)
+     ./scripts/alsageist_ctl.py button-mode advanced  # Volume, sleep and power-off
+
   5. Switch operational network mode:
      ./scripts/alsageist_ctl.py mode offline   # Force offline mode (100% local speech recognition, no cloud)
      ./scripts/alsageist_ctl.py mode online    # Force online mode (restore cloud speech recognition & weather)
@@ -262,6 +273,7 @@ COMMON USAGE EXAMPLES:
             "volume",
             "mute",
             "unmute",
+            "button-mode",
             "disable",
             "enable",
             "toggle",
@@ -281,7 +293,7 @@ COMMON USAGE EXAMPLES:
         "value",
         nargs="?",
         default=None,
-        help="Optional value argument for volume, mode, personality, say, play, or fallback.",
+        help="Optional value argument for volume, button-mode, mode, personality, say, play, or fallback.",
     )
     parser.add_argument(
         "--socket",

@@ -95,8 +95,8 @@ flowchart TD
   * `THINKING`: Heartbeat double-pulse (~1.1 Hz "lub-dub... pause") active during STT transcription, intent classification, and audio synthesis.
   * `SPEAKING`: Syllable-cadence PWM flutter synchronized with spoken dialogue.
   * `ERROR`: Rapid 5 Hz square-wave alert blinking.
-  * `OFF`: 0% duty cycle when system is stopped or muted/disabled via button hold.
-* **Arcade Push-Button Event Handling:**
+  * `OFF`: 0% duty cycle when system is stopped, asleep, or muted in simple button mode.
+* **Arcade Push-Button Event Handling:** Simple mode (default): a press of any length toggles the microphone mute. Advanced mode:
   * `Short Press (< 5.0s)`: Cycles output volume by 10%, stops active playback, and announces current volume.
   * `Medium Hold (5.0s)`: Toggles mute/disabled state. Muting cuts microphone recording, terminates playback, and sets the LED to `OFF`. Re-enabling restores capture and returns the LED to `IDLE` breathing mode.
   * `Long Hold (10.0s)`: Speaks "Powering off.", extinguishes the LED, and triggers a clean host shutdown (`system_utils.trigger_host_shutdown`).
@@ -109,6 +109,7 @@ flowchart TD
   * `RESUME`: Resumes microphone capture and VAD processing.
   * `RELOAD`: Reloads active personality JSON definitions and pre-warmed audio cache.
   * `SAY <text>`: Synthesizes and plays back specified text immediately.
+  * `BUTTON-MODE [simple|advanced]`: Queries or switches the push-button mode.
   * `SET_PERSONALITY <name>`: Switches active character profile at runtime.
   * `STOP`: Initiates graceful daemon shutdown.
 

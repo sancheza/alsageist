@@ -14,7 +14,7 @@ AlsaGeist transforms a prop skull, skeleton, or animatronic figure into a real-t
 * **Deterministic Intent Matching:** Offline banter engine matching over 150 conversational intents (candy protection, costume recognition, classic pop culture, poetry, and skeleton puns) with sub-second response times.
 * **Local Neural Speech Synthesis:** High-quality local voice synthesis using Piper TTS (`en_GB-alan-medium.onnx`). Runs fully offline on single-board computers with zero cloud API latency or ongoing costs.
 * **Hybrid Cloud Fallback (Optional):** Optional streaming cloud Speech-to-Text (Groq Whisper Large v3 or Google Gemini Flash) and dynamic LLM fallback for prompts not covered by local rules.
-* **Physical Hardware Controls:** Integrated arcade button support for software volume cycling (10% increments), 5-second mute/disable toggle, and 10-second hold for safe host poweroff.
+* **Physical Hardware Controls:** Arcade button with a simple mode (default: press to mute or unmute) and an advanced mode (volume in 10% steps, 5-second sleep toggle, 10-second safe host poweroff).
 * **Dynamic LED Signaling:** Pulse-width modulation (PWM) LED states indicating resting ambient idle, listening, speech capture acknowledgment, reasoning/synthesis, and spoken audio-reactive flicker.
 * **Zero Disk I/O Runtime:** Audio capture, token transmission, and playback buffering operate entirely in RAM buffers to protect MicroSD cards from wear.
 
@@ -26,7 +26,7 @@ AlsaGeist transforms a prop skull, skeleton, or animatronic figure into a real-t
 4. An optional **Cloud AI Service** (`ConversationalLLMService`) generates custom conversational answers on the fly whenever a visitor asks something outside the pre-written script.
 5. The **Speech Synthesizer** (`TTSService`) uses the local Piper text-to-speech engine to vocalize the chosen reply in the character's signature voice.
 6. An **Audio Cache** stores pre-generated sound clips in memory and on disk so frequent lines play back instantly with zero delay.
-7. The **Hardware Controller** (`LEDController`) animates status lighting to show when the prop is listening, thinking, or talking, while monitoring an arcade button for volume and power adjustments.
+7. The **Hardware Controller** (`LEDController`) animates status lighting to show when the prop is listening, thinking, or talking, while monitoring an arcade button for mute, or volume and power adjustments.
 8. Finally, the **Main Agent** (`Agent`) orchestrates this conversational loop from start to finish, supported by a background **Control Server** (`ControlServer`) that accepts remote commands without interrupting active banter.
 
 ---

@@ -29,7 +29,7 @@ graph TD
         CLOUD_STT --> ENGINE["PersonaIntentEngine (Services)"]
         VOSK_STT --> ENGINE
         ENGINE -->|"Unrecognized & LLM_FALLBACK"| LLM["Cloud LLM: Groq / Gemini (Services)"]
-        BUTTON["Arcade Button (GPIO 23)"] -->|"Short: Volume / 5s: Mute"| AIO
+        BUTTON["Arcade Button (GPIO 23)"] -->|"Simple: mute / Advanced: volume, sleep"| AIO
     end
 
     subgraph Audio Synthesis & Caching
@@ -100,8 +100,10 @@ AlsaGeist follows the dev ADR modular architecture standard (`core/`, `services/
   * `THINKING (Processing)`: Heartbeat double-pulse (~1.1 Hz "lub-dub... pause") active while transcribing speech, classifying intent, fetching LLM fallback responses, and synthesizing TTS audio.
   * `SPEAKING`: 3–4 Hz organic syllable-cadence pulsing synchronized with spoken dialogue.
   * `ERROR`: Rapid 5 Hz square-wave alert blinking.
-  * `OFF`: 0% duty cycle when system is stopped or muted/disabled via button hold.
-* **Arcade Button Event Detection:**
+  * `OFF`: 0% duty cycle when system is stopped, asleep, or muted in simple button mode.
+* **Arcade Button Event Detection:** Two modes (`core/button_mode.py`), simple by default.
+  * Simple: a press of any length toggles the microphone mute.
+  * Advanced: the three gestures below.
   * `Short Press (< 5.0s)`: Step volume by 10%, stop playback, and announce new level. Ignored while disabled.
   * `Medium Hold (5.0s)`: Toggle mute/disabled state. Disabling cuts microphone capture and audio playback, resets dialogue context, and turns off the LED. Re-enabling restores capture, resets VAD, and turns the LED back to `IDLE` breathing mode.
   * `Long Hold (10.0s)`: Announce offline pre-cached "Powering off.", extinguish LED, and invoke `trigger_host_shutdown()` to cleanly power down the operating system.
@@ -140,7 +142,7 @@ AlsaGeist follows the dev ADR modular architecture standard (`core/`, `services/
 ### 3.10 Control Server IPC (`core/control_server.py`)
 * **UNIX Domain Socket Daemon:** Asynchronous control server listening on `/tmp/alsageist-<uid>/alsageist.sock`.
 * **Access Control:** The socket directory is mode 0700 and the socket mode 0600, both created by the daemon user. On Linux the server also checks the peer UID (`SO_PEERCRED`) and accepts only the daemon user or root. A path that exists but is not a socket owned by the daemon user is never replaced. Requests are limited to 64 KB.
-* **Non-Blocking Control Interface:** Processes commands (`STATUS`, `VOLUME`, `MUTE`, `UNMUTE`, `DISABLE`, `ENABLE`, `TOGGLE`, `SAY`, `MODE`, `PERSONALITY`, `SHUTDOWN`) dispatched from `scripts/alsageist_ctl.py` without interrupting the active audio loop.
+* **Non-Blocking Control Interface:** Processes commands (`STATUS`, `VOLUME`, `MUTE`, `UNMUTE`, `BUTTON-MODE`, `DISABLE`, `ENABLE`, `TOGGLE`, `SAY`, `MODE`, `PERSONALITY`, `SHUTDOWN`) dispatched from `scripts/alsageist_ctl.py` without interrupting the active audio loop.
 * **Agent API Only:** Every command calls a public method on the agent (`disable`, `enable`, `toggle`, `speak`, `set_volume`, `set_online`, `switch_personality`, `request_shutdown`). The server holds no audio, VAD, or LED logic.
 
 ### 3.11 Conversational Orchestration Pipeline (`services/agent.py`)

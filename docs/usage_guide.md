@@ -14,7 +14,7 @@ AlsaGeist is a real-time conversational display engine designed for interactive 
 | **Instant Offline Banter** | Grimjaw has over 170 deterministic intents and Jinglebones over 90, matched locally in under 5 milliseconds with zero internet connection. |
 | **Local Neural TTS** | High-fidelity character speech synthesized locally via Piper ONNX neural voices. |
 | **Hybrid Cloud Fallback** | Optional streaming cloud STT (Groq Whisper Large v3 or Google Gemini) and dynamic LLM fallback for open-ended conversation. |
-| **Physical Controls** | Arcade push-button supports software volume cycling, hold-to-mute, and 10-second safe host poweroff. |
+| **Physical Controls** | Arcade push-button: press to mute or unmute (simple mode, default), or volume, sleep and power-off (advanced mode). |
 | **Dynamic Status LED** | Pulse-width modulation (PWM) feedback indicates ambient listening, speech detection, thinking, and speaking. |
 | **Live Socket IPC** | Local Unix domain socket allows real-time adjustments (volume, personality hot-swap, speech broadcast) without daemon restarts. |
 | **Zero Disk Wear** | Turn audio capture and synthesis execute in memory arrays to prevent SD card degradation. |
@@ -153,6 +153,7 @@ Expected output:
   Network Mode:      OFFLINE (auto) (Cloud Speech Recognition: Inactive)
   Dialogue Engine:   INTENT (LLM Fallback: Disabled)
   Hardware LED:      IDLE
+  Button Mode:       simple
   Process PID:       1482 (Uptime: 6m 24s)
 ================================================================
 ```
@@ -194,7 +195,7 @@ python3 scripts/alsageist_ctl.py volume +10
 python3 scripts/alsageist_ctl.py volume -15
 ```
 
-Volume changes made at run time (by voice, `alsageist_ctl.py`, or the arcade button) are saved in `data/volume.json` and persist across restarts and reboots, overridden only by `--volume` on the command line (falling back to `VOLUME` in `.env` when nothing is saved).
+Volume changes made at run time (by voice, `alsageist_ctl.py`, or the arcade button in advanced mode) are saved in `data/volume.json` and persist across restarts and reboots, overridden only by `--volume` on the command line (falling back to `VOLUME` in `.env` when nothing is saved).
 
 ---
 
@@ -374,13 +375,58 @@ python3 scripts/alsageist_ctl.py fallback toggle
 
 The physical illuminated arcade button on GPIO 23 and LED on GPIO 25 provide direct hardware control without terminal access.
 
-### 4.1 Physical Arcade Button Functions
+### 4.1 Button Modes
 
-| Action | Hold Duration | System Response |
+**Simple is the default.**
+
+| Mode | Action | Result |
 | :--- | :--- | :--- |
-| **Short Press** | < 5.0 seconds | Cycles audio volume in 10% steps (`0.0` to `1.0`), cancels active speech playback, resets conversation context, and announces the new level (e.g. *"Volume 60 percent"*). |
-| **Medium Hold** | 5.0 seconds | **Mute / Sleep Toggle**: Disables microphone capture, halts audio output, and extinguishes the button LED. Holding for 5 seconds again re-enables normal operation and restores the breathing idle LED. |
-| **Long Hold** | 10.0 seconds | **Safe System Poweroff**: Speaks offline pre-cached *"Powering off."*, turns off the status LED, and cleanly powers down the Raspberry Pi host (works natively and in Docker). |
+| **Simple** (default) | Press (any length) | Mutes or unmutes the microphone and says which. Muting turns the LED off. Music and speech keep playing, and the press is then silent. A press while asleep wakes and unmutes. |
+| **Advanced** | Short press (< 5 s) | Raises the volume by 10% (100% wraps to 0%) and announces it. Stops music instead while a song plays. Ignored while asleep. |
+| **Advanced** | Medium hold (5 s) | Sleep or wake: microphone, speaker and LED off, or back on. |
+| **Advanced** | Long hold (10 s) | Says "Powering off." and shuts down the Raspberry Pi. |
+
+> [!IMPORTANT]
+> Simple mode has no power-off hold. Say *"shut down"* or run `alsageist_ctl.py shutdown --yes` before unplugging the Raspberry Pi.
+
+#### Objective: Choose the mode.
+
+**Starting Host & Directory:** Raspberry Pi, `~/alsageist`
+
+| Method | How | Takes effect |
+| :--- | :--- | :--- |
+| Config file | `BUTTON_MODE=simple` or `BUTTON_MODE=advanced` in `.env` | After the restart below |
+| Voice | *"switch to simple mode"* or *"change to advanced mode"*, with the verbal password | At once |
+| Control command | `alsageist_ctl.py button-mode simple` or `advanced` | At once |
+
+Restart after editing `.env`:
+
+```bash
+sudo systemctl restart alsageist.service
+```
+
+> For Docker, recreate the container instead:
+>
+> ```bash
+> docker compose up -d
+> ```
+
+Switch at run time:
+
+```bash
+python3 scripts/alsageist_ctl.py button-mode advanced
+```
+
+> For Docker: `docker exec alsageist python3 scripts/alsageist_ctl.py button-mode advanced`
+
+Expected output:
+```text
+✅ Button mode set to advanced.
+```
+
+The startup announcement states the active button mode (when `VERBOSE_BOOT_ANNOUNCEMENT=true`).
+
+A mode chosen by voice or control command is saved in `data/button_mode.json` and survives restarts and reboots. Changing `BUTTON_MODE` in `.env` replaces the saved choice. `--button-mode` on the command line overrides both.
 
 ---
 
@@ -394,7 +440,7 @@ The physical illuminated arcade button on GPIO 23 and LED on GPIO 25 provide dir
 | `THINKING` | Heartbeat double-pulse (~1.1 Hz "lub-dub... pause") | Processing: transcribing speech, matching intent, or rendering TTS audio. |
 | `SPEAKING` | 3–4 Hz organic audio-reactive flicker | Playing character response audio through the amplified speaker. |
 | `ERROR` | 5 Hz rapid alert blink | Subsystem exception or network STT timeout. |
-| `OFF` | Dark (0% brightness) | Muted / sleeping via 5-second button hold or powered down. |
+| `OFF` | Dark (0% brightness) | Muted by a simple-mode press, asleep, or powered down. |
 
 ---
 
@@ -406,6 +452,8 @@ AlsaGeist recognizes spoken system commands for poweroff, mode switching, and op
 | :--- | :--- | :--- | :--- |
 | **Shutdown Host** | *"shut down"*, *"power off"*, *"power down"*, *"grimjaw shut down"*, *"shut down the system"* | Initiates safe host poweroff (`trigger_host_shutdown`) | *"Powering off."* |
 | **Mute Microphone** | *"mute"*, *"mute yourself"*, *"set mode to mute"*, *"grimjaw mute"*, *"mute the mic"*, *"mute microphone"* | Mutes microphone capture (`set_mic_muted(True)`) | *"Microphone muted."* |
+| **Switch Button Mode** | *"switch to simple mode"*, *"change to advanced mode"*, *"simple button mode"*, *"set button mode to simple"* | Changes what the arcade button does (section 4.1). Needs the verbal password. | *"Simple button mode."* or *"Advanced button mode."* |
+| **Query Button Mode** | *"what button mode are you in"*, *"button mode"* | Reports the active button mode | *"Simple button mode."* or *"Advanced button mode."* |
 | **Switch to Offline Mode** | *"go offline"*, *"switch to offline mode"*, *"offline mode"*, *"set mode offline"*, *"disconnect"* | Forces offline mode (`set_online(False)`) | *"NOW IN OFFLINE MODE"* |
 | **Switch to Online Mode** | *"go online"*, *"switch to online mode"*, *"online mode"*, *"set mode online"*, *"reconnect"* | Forces online mode (`set_online(True)`) | *"NOW IN ONLINE MODE"* |
 | **Query Active Mode** | *"what mode are you in"*, *"what is your mode"*, *"are you online or offline"*, *"current mode"*, *"check mode"* | Queries current network operating mode | *"I am in online mode."* or *"I am in offline mode."* |
@@ -440,7 +488,7 @@ A song renders the first time it plays (a few seconds on a Raspberry Pi 3). Ever
 | Play every song, once each, in random order | *"play all Christmas songs"*, *"play all songs"* | `play all` |
 | List the songs | | `songs` |
 | Stop the music (and any songs still to come) | *"stop"*, *"stop playing"*, *"stop the music"*, *"be quiet"*, *"that's enough"* | `stop` |
-| Stop the music | Press the arcade button (it does not change the volume while music plays) | |
+| Stop the music | Advanced mode: press the arcade button (the volume is unchanged) | |
 
 The personality introduces the song, then plays it. *"Sing Jingle Bells"* is a different request: the personality speaks the lyrics. A playlist leaves 1.5 seconds of silence between songs, and the microphone keeps listening for a stop throughout.
 
@@ -461,7 +509,7 @@ While a song plays, `status` shows `Now Playing:       Silent Night`.
 
 - The microphone stays on during a song and listens only for a few stop words, using the offline speech model (`models/vosk-model-small-en-us-0.15`).
 - The speaker is close to the microphone. At volume 50%, music reaches the microphone about 15 times louder than normal speech. Speak up, or press the button.
-- Set `SONG_VOICE_STOP=false` to keep the microphone muted during songs. The button and `alsageist_ctl.py stop` still work.
+- Set `SONG_VOICE_STOP=false` to keep the microphone muted during songs. The advanced-mode button and `alsageist_ctl.py stop` still work.
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
@@ -698,7 +746,7 @@ LLM_FALLBACK=true
 # Optional Wi-Fi Fallback Networks
 WIFI_FALLBACK_NETWORKS="HomeNet:SecretPass; CoffeeShop:LattePass"
 
-# Diagnostic boot announcement (product name, version, Wi-Fi SSID, IP, volume)
+# Diagnostic boot announcement (product name, version, button mode, Wi-Fi SSID, IP, volume)
 VERBOSE_BOOT_ANNOUNCEMENT=true
 
 # Cloud API Keys (Leave blank for 100% offline mode)
@@ -709,6 +757,9 @@ GEMINI_API_KEY=your_gemini_key_here
 VOLUME=0.5
 MIC_GAIN=1.5
 VAD_THRESHOLD=0.0035
+
+# Push-button mode: simple or advanced
+BUTTON_MODE=simple
 ```
 
 ### 5.6 Interaction Logs & Privacy

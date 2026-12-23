@@ -359,7 +359,8 @@ nano .env
 | **Cloud STT** | `GROQ_API_KEY` | None | None | Groq Whisper Large v3 authentication token. |
 | **Cloud STT / LLM** | `GEMINI_API_KEY` | None | None | Google Gemini authentication token. |
 | **Dialogue Mode** | `LLM_FALLBACK` | `--llm-fallback` | `false` | Enable dynamic LLM fallback for indeterminate prompts. |
-| **Boot Announcement** | `VERBOSE_BOOT_ANNOUNCEMENT` | `--verbose-boot` / `--no-verbose-boot` | `true` | Speak product name, version, Wi-Fi SSID, IP, volume, and power status on startup. |
+| **Boot Announcement** | `VERBOSE_BOOT_ANNOUNCEMENT` | `--verbose-boot` / `--no-verbose-boot` | `true` | Speak product name, version, button mode, Wi-Fi SSID, IP, volume, and power status on startup. |
+| **Button Mode** | `BUTTON_MODE` | `--button-mode` | `simple` | `simple` or `advanced` push-button behavior. |
 | **Wi-Fi Fallbacks** | `WIFI_FALLBACK_NETWORKS` | None | None | Semicolon-separated list of fallback Wi-Fi networks (`SSID1:PASSWORD; SSID2:PASSWORD`). |
 
 Sample minimal `.env` configuration:
@@ -380,6 +381,9 @@ GEMINI_API_KEY=
 VOLUME=0.5
 MIC_GAIN=1.5
 VAD_THRESHOLD=0.0035
+
+# Push-button mode: simple or advanced
+BUTTON_MODE=simple
 ```
 
 #### About the optional API keys
@@ -441,9 +445,9 @@ Expected output:
    * **If room background noise triggers false activations:** Increase `--threshold` (e.g., `--threshold 0.0045`).
 
 4. **Arcade Button Controls:**
-   * **Short Press (< 5s):** Cycles playback volume in 10% steps and announces the new level.
-   * **Medium Hold (5s):** Toggles Mute / Disabled mode (turns off microphone capture and extinguishes the LED).
-   * **Long Hold (10s):** Initiates safe system shutdown. Speaks offline pre-cached "Powering off.", turns off the status LED, and cleanly powers down the Raspberry Pi.
+   * **Simple mode (default):** Any press mutes or unmutes the microphone.
+   * **Advanced mode:** Short press changes volume, 5 s hold sleeps or wakes, 10 s hold powers off.
+   * To switch, see [Button Modes](usage_guide.md#41-button-modes).
 
 ---
 
@@ -612,6 +616,7 @@ Expected output:
   Network Mode:      ONLINE (auto) (Cloud Speech Recognition: Active)
   Dialogue Engine:   INTENT (LLM Fallback: Disabled)
   Hardware LED:      IDLE
+  Button Mode:       simple
   Process PID:       1234 (Uptime: 0m 5s)
 ================================================================
 ```

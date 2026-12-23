@@ -9,6 +9,7 @@ import os
 import sys
 from typing import List, Optional
 
+from core import button_mode
 from core.env_utils import env_bool, env_float, env_int
 
 VERSION = "1.2.0"
@@ -128,6 +129,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=env_int("BUTTON_PIN", 23),
         help="Raspberry Pi GPIO pin number for push button (default: 23 or $BUTTON_PIN).",
     )
+    env_button_mode = os.environ.get("BUTTON_MODE", "").strip().lower() or button_mode.DEFAULT_MODE
+    if env_button_mode not in button_mode.MODES:
+        print(f"Warning: BUTTON_MODE='{env_button_mode}' is not 'simple' or 'advanced'; using '{button_mode.DEFAULT_MODE}'.")
+        env_button_mode = button_mode.DEFAULT_MODE
+    parser.add_argument(
+        "--button-mode",
+        choices=list(button_mode.MODES),
+        default=env_button_mode,
+        help="'simple' (every press mutes or unmutes) or 'advanced' (volume, sleep and power-off) (default: $BUTTON_MODE or simple).",
+    )
     parser.add_argument(
         "--button-hold-sec",
         type=float,
@@ -174,4 +185,5 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     argv = sys.argv[1:] if args is None else args
     parsed.personality_from_cli = any(a == "--personality" or a.startswith("--personality=") for a in argv)
     parsed.volume_from_cli = any(a == "--volume" or a.startswith("--volume=") for a in argv)
+    parsed.button_mode_from_cli = any(a == "--button-mode" or a.startswith("--button-mode=") for a in argv)
     return parsed

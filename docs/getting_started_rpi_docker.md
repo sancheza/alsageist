@@ -422,7 +422,10 @@ docker exec alsageist python3 scripts/alsageist_ctl.py status
 docker compose exec alsageist python3 scripts/prewarm_cache.py --all
 ```
 
-All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host. The deployment continues with the saved runtime state (`data/active_personality.json`, `data/volume.json`) or the settings in `.env`.
+All character configurations in `data/`, cached speech in `models/cache/`, and turn logs in `logs/` remain intact on the host. The deployment continues with the saved runtime state (`data/active_personality.json`, `data/volume.json`, `data/button_mode.json`) or the settings in `.env`.
+
+> [!IMPORTANT]
+> The button defaults to simple mode. For volume, sleep and power-off on the button, add `BUTTON_MODE=advanced` to `.env` and run `docker compose up -d`.
 
 > [!NOTE]
 > To move a Grimjaw deployment to Jinglebones after the update, follow [Add Jinglebones to an installation that already runs Grimjaw](usage_guide.md#76-built-in-personalities).
@@ -454,6 +457,7 @@ Expected output:
   Network Mode:      OFFLINE (auto) (Cloud Speech Recognition: Inactive)
   Dialogue Engine:   INTENT (LLM Fallback: Disabled)
   Hardware LED:      IDLE
+  Button Mode:       simple
   Process PID:       1 (Uptime: 5m 42s)
 ================================================================
 ```
@@ -488,12 +492,19 @@ To verify a finished deployment (container health, hardware access, and whether 
 ```
 
 > [!WARNING]
-> The D-Bus mount and root user override give the container access to host system management. Without them, the long hold and the `shutdown` command announce power-off and then return to normal operation.
+> The D-Bus mount and root user override give the container access to host system management. Without them, the advanced-mode long hold and the `shutdown` command announce power-off and then return to normal operation.
 
 
-* **Short Press (< 5s):** Cycles playback volume in 10% steps.
-* **Medium Hold (5s):** Mutes / disables Grimjaw (turns off audio and LED).
-* **Long Hold (10s):** Initiates safe host poweroff. The container speaks offline pre-cached "Powering off.", extinguishes the status LED, and signals the host systemd daemon over the D-Bus socket to cleanly shut down the Raspberry Pi. `BUTTON_SHUTDOWN_ENABLED=false` turns the long hold into an ordinary hold (mute / disable); the `shutdown` control command still works.
+**Button modes** (simple is the default; to change it, see [Button Modes](usage_guide.md#41-button-modes)):
+
+| Mode | Action | Result |
+| :--- | :--- | :--- |
+| **Simple** (default) | Press (any length) | Mutes or unmutes the microphone and says which. Muting turns the LED off. Music and speech keep playing, and the press is then silent. A press while asleep wakes and unmutes. |
+| **Advanced** | Short press (< 5 s) | Raises the volume by 10% (100% wraps to 0%) and announces it. Stops music instead while a song plays. Ignored while asleep. |
+| **Advanced** | Medium hold (5 s) | Sleep or wake: microphone, speaker and LED off, or back on. |
+| **Advanced** | Long hold (10 s) | Says "Powering off." and shuts down the Raspberry Pi. |
+
+In advanced mode, `BUTTON_SHUTDOWN_ENABLED=false` turns the long hold into a medium hold (sleep / wake); the `shutdown` control command still works.
 
 ---
 
@@ -545,7 +556,7 @@ Ensure the target user is a member of the `gpio` group on the host:
 groups $USER | grep gpio
 ```
 
-### Problem: The `shutdown` voice command or the 10-second button hold announces power-off but the Pi stays on.
+### Problem: The `shutdown` voice command or the 10-second button hold (advanced mode) announces power-off but the Pi stays on.
 
 The container is missing the shutdown override (root user and the host's D-Bus socket). The container log shows `Shutdown failed: no poweroff method succeeded`. Run the deployment checkout on the Pi, from the repository root. It is read-only and does not power anything off:
 

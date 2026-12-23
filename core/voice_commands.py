@@ -24,6 +24,9 @@ COMMAND_FALLBACK_QUERY = "system_fallback_query"
 COMMAND_FALLBACK_ENABLE = "system_fallback_enable"
 COMMAND_FALLBACK_DISABLE = "system_fallback_disable"
 COMMAND_MUTE = "system_mute"
+COMMAND_BUTTON_SIMPLE = "system_button_simple"
+COMMAND_BUTTON_ADVANCED = "system_button_advanced"
+COMMAND_BUTTON_QUERY = "system_button_query"
 COMMAND_VOLUME_QUERY = "system_volume_query"
 COMMAND_VOLUME_SET = "system_volume_set"
 COMMAND_VOLUME_UP = "system_volume_up"
@@ -43,6 +46,8 @@ PRIVILEGED_COMMANDS = {
     COMMAND_MODE_ONLINE,
     COMMAND_MODE_AUTO,
     COMMAND_MUTE,
+    COMMAND_BUTTON_SIMPLE,
+    COMMAND_BUTTON_ADVANCED,
 }
 
 # Common polite or wake-word prefixes to strip before command evaluation
@@ -69,6 +74,22 @@ _MUTE_PATTERN = re.compile(
     r"|^(?:switch\s+to\s+|change\s+to\s+|set\s+(?:mode\s+)?(?:to\s+)?|go\s+to\s+|enter\s+)?(?:mute|muted|silent|silence)\s+mode$"
     r"|^(?:switch\s+to\s+|change\s+to\s+|set\s+(?:mode\s+)?(?:to\s+)?|go\s+to\s+|enter\s+)(?:mute|muted|silent|silence)$"
     r"|^(?:go\s+to\s+sleep|enter\s+sleep|standby|enter\s+standby)$",
+    re.IGNORECASE,
+)
+
+# Button mode switch: "simple button mode", "switch to advanced mode", "set button mode to simple"
+_BUTTON_MODE_SET_PATTERN = re.compile(
+    r"^(?:(?:switch|change)(?:\s+to)?\s+|set\s+(?:to\s+)?|go\s+(?:to\s+)?|enter\s+|use\s+)?"
+    r"(?:(?P<mode>simple|advanced)\s+(?:(?:button|buttons)(?:\s+mode)?|mode)"
+    r"|(?:(?:the\s+)?button\s+)?mode\s+(?:to\s+)?(?P<value>simple|advanced))$"
+    r"|^(?:switch|change|set)\s+(?:the\s+)?buttons?\s+to\s+(?P<target>simple|advanced)(?:\s+mode)?$",
+    re.IGNORECASE,
+)
+
+# Button mode query: "what button mode are you in", "button mode"
+_BUTTON_MODE_QUERY_PATTERN = re.compile(
+    r"^(?:(?:what(?:'?s|\s+is)?|which)\s+)?(?:your\s+|the\s+|current\s+)?button\s+mode"
+    r"(?:\s+(?:are\s+you\s+in|is\s+this|is\s+it))?$",
     re.IGNORECASE,
 )
 
@@ -426,6 +447,12 @@ def match_voice_command_detailed(
     # 2. Mute command
     elif _MUTE_PATTERN.match(stripped):
         matched_cmd = COMMAND_MUTE
+    # Button mode switch and query
+    elif button := _BUTTON_MODE_SET_PATTERN.match(stripped):
+        mode = button.group("mode") or button.group("value") or button.group("target")
+        matched_cmd = COMMAND_BUTTON_SIMPLE if mode.lower() == "simple" else COMMAND_BUTTON_ADVANCED
+    elif _BUTTON_MODE_QUERY_PATTERN.match(stripped):
+        matched_cmd = COMMAND_BUTTON_QUERY
     # 3. Mode query command (evaluated before mode-setting to prevent 'are you offline' matching 'offline')
     elif _MODE_QUERY_PATTERN.match(stripped):
         matched_cmd = COMMAND_MODE_QUERY

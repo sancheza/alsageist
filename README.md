@@ -161,6 +161,7 @@ nano .env
 | `VAD_THRESHOLD` | RMS audio energy threshold for speech detection | `0.0035` |
 | `VOICE_COMMAND_PASSWORD` | Verbal password for privileged spoken commands (`none` disables the check) | `alsageist` |
 | `SONG_VOLUME` | Song loudness relative to the volume setting (`0.0` to `1.0`) | `1.0` |
+| `BUTTON_MODE` | Push-button mode: `simple` or `advanced` ([Button Modes](docs/usage_guide.md#41-button-modes)) | `simple` |
 | `SONG_VOICE_STOP` | Listen for a spoken stop (such as "stop playing") while a song plays | `true` |
 
 ```ini
@@ -232,8 +233,9 @@ Inspect all runtime flags:
 | `--noise` | Piper generator noise level | From the personality profile, else `0.85` |
 | `--led-pin` | GPIO pin of the status LED | `25` (or `$LED_PIN`) |
 | `--button-pin` | GPIO pin of the push button | `23` (or `$BUTTON_PIN`) |
-| `--button-hold-sec` | Hold duration that toggles mute / sleep | `5.0` (or `$BUTTON_HOLD_SEC`) |
-| `--button-shutdown-sec` | Hold duration that powers off the host | `10.0` (or `$BUTTON_SHUTDOWN_SEC`) |
+| `--button-mode` | Push-button mode: `simple` or `advanced` | `$BUTTON_MODE` or `simple` |
+| `--button-hold-sec` | Advanced mode: hold duration that toggles sleep | `5.0` (or `$BUTTON_HOLD_SEC`) |
+| `--button-shutdown-sec` | Advanced mode: hold duration that powers off the host | `10.0` (or `$BUTTON_SHUTDOWN_SEC`) |
 | `--no-greeting` | Disable spoken startup greeting announcement | False |
 | `--verbose-boot`, `--no-verbose-boot` | Speak (or skip) the detailed diagnostic startup announcement | `$VERBOSE_BOOT_ANNOUNCEMENT` or `true` |
 | `--voice-command-password` | Verbal password for privileged voice commands (`none` disables) | `$VOICE_COMMAND_PASSWORD` or `alsageist` |
@@ -259,13 +261,16 @@ The offline dialogue engine in `services/intent_service.py` provides determinist
 
 ### Arcade Button Functions
 
-The lighted arcade pushbutton on GPIO 23 provides manual controls:
+The lighted arcade pushbutton on GPIO 23 has two modes. **Simple is the default.**
 
-| Action | Duration | Result |
+| Mode | Action | Result |
 | :--- | :--- | :--- |
-| **Short Press** | < 5.0 seconds | Cycles audio volume in 10% steps (`0.0` to `1.0`), stops ongoing playback, resets conversational context, and announces the new volume level. Ignored when disabled. |
-| **Medium Hold** | 5.0 seconds | **Mute / Disable Toggle**: When active, holding for 5 seconds disables Grimjaw (turns off microphone capture and speaker output, stops playback, resets dialogue context, and turns the LED completely off). Holding for 5 seconds again re-enables Grimjaw, restores microphone capture and speaker output, sets the LED to breathing `IDLE`, and resumes normal operation. |
-| **Long Hold** | 10.0 seconds | **Safe System Poweroff**: Speaks offline pre-cached "Powering off.", turns off the status LED, and cleanly powers down the Raspberry Pi operating system (supported natively and inside Docker). |
+| **Simple** (default) | Press (any length) | Mutes or unmutes the microphone and says which. Muting turns the LED off. Music and speech keep playing, and the press is then silent. A press while asleep wakes and unmutes. |
+| **Advanced** | Short press (< 5 s) | Raises the volume by 10% (100% wraps to 0%) and announces it. Stops music instead while a song plays. Ignored while asleep. |
+| **Advanced** | Medium hold (5 s) | Sleep or wake: microphone, speaker and LED off, or back on. |
+| **Advanced** | Long hold (10 s) | Says "Powering off." and shuts down the Raspberry Pi. |
+
+Set `BUTTON_MODE=simple` or `BUTTON_MODE=advanced` in `.env`, or switch at run time by voice (*"switch to advanced mode"*) or with `alsageist_ctl.py button-mode advanced` (see [Button Modes](docs/usage_guide.md#41-button-modes)).
 
 ### Status LED Signaling
 
@@ -279,7 +284,7 @@ The integrated LED on GPIO 25 provides real-time operational feedback:
 | `THINKING` | Heartbeat double-pulse (~1.1 Hz "lub-dub... pause") | Processing STT transcription, intent classification, LLM fallback, or TTS synthesis. |
 | `SPEAKING` | 3–4 Hz organic audio-reactive flicker | Playing character speech through the speaker. |
 | `ERROR` | 5 Hz rapid square-wave alert blink | Subsystem exception or network STT failure. |
-| `OFF` | Dark (0% duty cycle) | Muted / disabled via 5-second button hold. |
+| `OFF` | Dark (0% duty cycle) | Muted by a simple-mode press, or asleep. |
 
 ---
 

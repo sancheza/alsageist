@@ -39,10 +39,12 @@ class ControlTarget(Protocol):
     engine_name: str
     llm_fallback_enabled: bool
     led_state_name: str
+    button_mode: str
     active_profile: Any
 
     def set_volume(self, volume: float) -> float: ...
     def set_mic_muted(self, muted: bool) -> None: ...
+    def set_button_mode(self, mode: str) -> str: ...
     def set_online(self, online: Optional[bool]) -> None: ...
     def set_llm_fallback(self, enabled: bool) -> bool: ...
     def disable(self) -> None: ...
@@ -418,6 +420,16 @@ class ControlServer:
             agent.set_mic_muted(False)
             return {"status": "ok", "message": "Microphone unmuted.", "mic_muted": False}
 
+        elif cmd == "button-mode":
+            if not value:
+                mode = agent.button_mode
+                return {"status": "ok", "message": f"Button mode is {mode}.", "button_mode": mode}
+            try:
+                mode = agent.set_button_mode(str(value))
+            except ValueError as exc:
+                return {"status": "error", "message": str(exc)}
+            return {"status": "ok", "message": f"Button mode set to {mode}.", "button_mode": mode}
+
         elif cmd == "disable":
             agent.disable()
             return {"status": "ok", "message": "Display disabled (sleep mode).", "state": "DISABLED"}
@@ -555,7 +567,7 @@ class ControlServer:
         else:
             return {
                 "status": "error",
-                "message": f"Unknown command '{cmd}'. Available: status, volume, mute, unmute, disable, enable, toggle, mode, personality, say, fallback, shutdown.",
+                "message": f"Unknown command '{cmd}'. Available: status, volume, mute, unmute, button-mode, disable, enable, toggle, mode, personality, say, fallback, shutdown.",
             }
 
     def _cmd_status(self) -> Dict[str, Any]:
@@ -583,6 +595,7 @@ class ControlServer:
             "voice": getattr(profile, "voice", "default") if profile else "default",
             "volume_pct": vol_pct,
             "volume_float": round(vol, 2),
+            "button_mode": getattr(agent, "button_mode", "unknown"),
             "mic_muted": getattr(agent, "mic_muted", False),
             "mic_state": "INITIALIZING" if is_init else getattr(agent, "mic_state", "MUTED" if getattr(agent, "mic_muted", False) else "UNMUTED (Capturing)"),
             "disabled": getattr(agent, "is_disabled", False),
