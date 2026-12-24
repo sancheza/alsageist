@@ -223,6 +223,7 @@ For the standard Google AIY Voice Kit V1 (Raspberry Pi 40-Pin Header):
 alsageist/
 ├── core/
 │   ├── audio_io.py                # Sounddevice capture, resampling & playback
+│   ├── button_mode.py             # Simple / advanced push-button mode and saved choice
 │   ├── config.py                  # CLI argument parser, schema & version definition
 │   ├── control_server.py          # Asynchronous UNIX domain socket IPC daemon server
 │   ├── cloud_api.py               # Groq & Gemini endpoint wrappers
